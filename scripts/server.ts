@@ -38,7 +38,7 @@ import {
 } from "../src/store.ts";
 import { blankShot, revise, shootOrder, storyboard } from "../src/storyboard.ts";
 import type { Plan } from "../src/types.ts";
-import { publicConfig } from "../shared/workspace.ts";
+import { publicConfig, saveLanguage } from "../shared/workspace.ts";
 import { startVideoLab, videoLabStatus } from "../src/videolab.ts";
 import { t } from "../shared/i18n.ts";
 
@@ -98,6 +98,17 @@ const api = async (req: IncomingMessage, res: ServerResponse, url: URL) => {
 
   if (r0 === "events") return events(req, res);
   if (r0 === "workspace" && m === "GET") return json(res, 200, publicConfig());
+  // БГ / EN in the header: save the language, answer, then the servers restart in it (they watch the theme).
+  if (r0 === "workspace" && id === "language" && m === "POST") {
+    const { language } = await body(req);
+    if (language !== "en" && language !== "bg") return json(res, 400, { error: t("Unknown language") });
+    if (language === publicConfig().language) return json(res, 200, { language, restarting: false });
+    if (process.env.LAB_LANG) return json(res, 409, { error: t("LAB_LANG in .env decides the language: remove it to switch here.") });
+    json(res, 200, { language, restarting: true });
+    // After the answer is out: saving restarts this server.
+    setTimeout(() => saveLanguage(language), 200);
+    return;
+  }
   if (r0 === "status") {
     const [llm, images, mem] = await Promise.all([llmStatus(), providerStatus(), gatherMemory()]);
     return json(res, 200, { llm, images, auto: await autoProvider(), tools: toolStatus(), styles: Object.fromEntries(Object.entries(SKETCH_STYLES).map(([k, v]) => [k, t(v.label)])), memory: mem.counts });

@@ -110,8 +110,9 @@ const writeIfChanged = (f: string, text: string) => {
  *  - editor/public/brand → <workspace>/brand/assets, editor/public/footage → the footage folder
  *  - editor/brand/theme.json: the defaults merged with <workspace>/brand/theme.json (the video design tokens)
  *  - CLAUDE.local.md: imports the workspace's CLAUDE.md so Claude Code knows the brand rules
+ * `language`: what goes in the theme (saveLanguage passes the new one before the restart).
  */
-export const linkWorkspace = () => {
+export const linkWorkspace = (language: Language = LANG) => {
   if (fs.existsSync(EDITOR)) {
     link(ASSETS, path.join(EDITOR, "public", "brand"));
     link(FOOTAGE_ROOT, path.join(EDITOR, "public", "footage"));
@@ -123,7 +124,7 @@ export const linkWorkspace = () => {
       ...own,
       color: { ...defaults.color, ...own.color },
       brand: { ...defaults.brand, name: config.brand.name, url: config.brand.url, tagline: config.brand.tagline ?? "", cta: config.brand.cta ?? "", ...own.brand },
-      language: LANG,
+      language,
     };
     writeIfChanged(path.join(EDITOR, "brand", "theme.json"), JSON.stringify(theme, null, 2) + "\n");
   }
@@ -131,4 +132,18 @@ export const linkWorkspace = () => {
   const local = path.join(ROOT, "CLAUDE.local.md");
   if (fs.existsSync(claude))
     writeIfChanged(local, `<!-- Generated from LAB_WORKSPACE (gitignored). Brand rules for the active workspace: -->\nActive workspace: ${WS}\n\n@${claude}\n`);
+};
+
+/**
+ * Switch the workspace's language (the БГ / EN switch in the Labs header). Saves it in workspace.json
+ * and in the editor's theme. Both servers watch that theme file, so they restart in the new language.
+ * Returns an error message when LAB_LANG in .env overrides the workspace.
+ */
+export const saveLanguage = (language: Language): string | null => {
+  if (process.env.LAB_LANG) return `LAB_LANG=${process.env.LAB_LANG} in .env decides the language: remove it to switch here.`;
+  const f = path.join(WS, "workspace.json");
+  const raw = fs.existsSync(f) ? (JSON.parse(fs.readFileSync(f, "utf8")) as Partial<WorkspaceConfig>) : {};
+  if (raw.language !== language) fs.writeFileSync(f, JSON.stringify({ ...raw, language }, null, 2) + "\n");
+  linkWorkspace(language);
+  return null;
 };

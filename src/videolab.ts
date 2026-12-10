@@ -1,6 +1,6 @@
 /**
  * The Video Lab (editor/) is the editing half of Labs. It runs as its own server (port 4400);
- * Labs shows it in its Video tab and can start it on demand.
+ * Labs shows it in its Videos tab and can start it on demand.
  */
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -24,7 +24,7 @@ export const videoLabUp = async () => {
   }
 };
 
-/** Is the editor up, and how many of Claude's questions wait for the user (the Video tab's badge)? */
+/** Is the editor up, and how many of Claude's questions wait for the user (the Videos tab's badge)? */
 export const videoLabStatus = async () => {
   let ok = false;
   let waiting = 0;

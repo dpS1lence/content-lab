@@ -1,5 +1,5 @@
 /**
- * The editor's UI (Labs' Video tab): the list of videos, + New video, and per video two views:
+ * The editor's UI (Labs' Videos tab): the list of videos, + New video, and per video two views:
  * Preview (the monitor: watch Claude work, the live preview and renders, pick options when Claude asks,
  * leave timestamped notes) and Edit (Timeline.tsx: rearrange the edit by hand and hand it to Claude).
  */
@@ -32,7 +32,7 @@ const store = {
   },
 };
 
-/** Inside Labs (its Video tab, ?embed=1) the Labs header already shows the logo: no header of our own. */
+/** Inside Labs (its Videos tab, ?embed=1) the Labs header already shows the logo: no header of our own. */
 const EMBED = new URLSearchParams(location.search).has("embed");
 
 /**
@@ -123,7 +123,7 @@ const App = () => {
   useEffect(() => {
     const on = () => setRoute(location.hash);
     addEventListener("hashchange", on);
-    // Labs moves us (its Video tab, "Send to editing") by message: changing our src would reload the player.
+    // Labs moves us (its Videos tab, "Send to editing") by message: changing our src would reload the player.
     const onMsg = (e: MessageEvent) => {
       if (
         e.source === window.parent &&
@@ -239,7 +239,7 @@ const App = () => {
   );
 };
 
-/** Home of the Video tab: every video with what it's waiting on; videos waiting for the user come first. */
+/** Home of the Videos tab: every video with what it's waiting on; videos waiting for the user come first. */
 const VideoList: React.FC<{ projects: ProjectSummary[] | null }> = ({
   projects: all,
 }) => {
@@ -303,7 +303,7 @@ const VideoList: React.FC<{ projects: ProjectSummary[] | null }> = ({
       )}
       <p className="muted hint">
         {t(
-          "Planning first is optional. Have a plan? Open it under Idea and press “Send to editing”.",
+          "Planning first is optional. Have a plan? Open it under Ideas and press “Send to editing”.",
         )}
       </p>
     </div>

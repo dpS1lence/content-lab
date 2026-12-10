@@ -4,8 +4,8 @@ const bg: Record<string, string> = {
   "Plan": "План",
   "Ideas": "Идеи",
   "Inspiration": "Вдъхновение",
-  "Idea|tab": "Идея",
-  "Video|tab": "Видео",
+  "Ideas|tab": "Идеи",
+  "Videos|tab": "Видеа",
   "Plans": "Планове",
   "Claude is waiting for your answer": "Claude чака твоя отговор",
   "no model": "няма модел",
@@ -113,5 +113,8 @@ const bg: Record<string, string> = {
   "Starting… (~10 s)": "Пускам… (~10 сек)",
   "Start editing": "Пусни монтажа",
   "Next time start everything at once with {cmd}.": "Следващия път пусни всичко наведнъж с {cmd}.",
+  "Language": "Език",
+  "Language of the app and of everything the AI writes": "Език на приложението и на всичко, което пише AI",
+  "Labs didn’t come back in the new language. Restart it with {cmd}.": "Labs не се върна на новия език. Рестартирай го с {cmd}.",
 };
 export default bg;

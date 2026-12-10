@@ -76,6 +76,6 @@ const bg: Record<string, string> = {
   "Waiting for you · {n}": "Чака те · {n}",
   "Claude is working": "Claude работи",
   "This video doesn’t exist (any more).": "Това видео вече го няма.",
-  "Planning first is optional. Have a plan? Open it under Idea and press “Send to editing”.": "Планирането е по желание. Имаш план? Отвори го в „Идея“ и натисни „Изпрати към монтаж“.",
+  "Planning first is optional. Have a plan? Open it under Ideas and press “Send to editing”.": "Планирането е по желание. Имаш план? Отвори го в „Идеи“ и натисни „Изпрати към монтаж“.",
 };
 export default bg;

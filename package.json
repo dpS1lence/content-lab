@@ -10,13 +10,14 @@
   },
   "scripts": {
     "labs": "tsx scripts/labs.ts",
-    "lab": "tsx watch --clear-screen=false --exclude 'workspace/**' scripts/server.ts",
+    "lab": "tsx watch --clear-screen=false --exclude 'workspace/**' --include editor/brand/theme.json scripts/server.ts",
     "plan": "tsx scripts/cli.ts",
     "edit": "tsx editor/scripts/lab.ts",
     "editor": "npm run -w editor lab",
     "studio": "npm run -w editor studio",
     "workspace": "tsx scripts/workspace.ts",
     "setup": "bash scripts/setup.sh",
+    "doctor": "tsx scripts/doctor.ts",
     "check:private": "tsx scripts/check-private.ts",
     "postinstall": "tsx scripts/workspace.ts link",
     "typecheck": "tsx scripts/workspace.ts link && tsc --noEmit -p . && tsc --noEmit -p app && npm run -w editor typecheck"

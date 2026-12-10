@@ -11,22 +11,33 @@ Everything about *your* brand lives in a separate **workspace** folder: name, co
 
 ```bash
 npm install          # also creates ./workspace from the example brand on first run
-npm run setup        # once: video downloads (yt-dlp), transcription, a better local text model
+npm run setup        # once: transcription, scene detection, noise removal, downloads, a local text model
+npm run doctor       # what's ready, what's off, and the command to fix each
 npm run labs         # → http://localhost:4500
 ```
 
-Needs Node 22+, ffmpeg and (for the free local engine) [Ollama](https://ollama.com). macOS on Apple silicon is the main target; transcription uses mlx-whisper.
+Needs Node 22+, [Homebrew](https://brew.sh), [uv](https://docs.astral.sh/uv/) (`brew install uv`) and, for the free local text engine, [Ollama](https://ollama.com). `npm run setup` installs ffmpeg, mlx-whisper (captions), PySceneDetect, DeepFilterNet and yt-dlp. Face tracking needs Xcode's command line tools (`xcode-select --install`). macOS on Apple silicon is the main target.
+
+### What you start with
+
+A fresh clone has the whole app, an example brand (a fictional app called Planly) and a few emoji stickers. Your own material comes after:
+
+- **Captions** work after `npm run setup`. The Whisper model (~1.6 GB) downloads on the first transcription.
+- **The asset library starts empty**: music, sound effects, stock B-roll and stickers live in your footage folder (`<footage>/_library`), not in the repo. Fill it with free keys from [Pixabay](https://pixabay.com/api/docs/) and [Freesound](https://freesound.org/apiv2/apply) in your workspace's `.env`, then `npm run edit -- kit` (a set of CC0 sound effects) and `npm run edit -- asset search pixabay-video "…"`. Your own files go in with `npm run edit -- asset import <file> --type music|sfx|video|image|sticker`. Videos work without any of it: sound effects and music are only added when you pick them.
+- **Optional extras**: `GEMINI_API_KEY` (Gemini watches your footage and reviews each cut) and the [Higgsfield](https://higgsfield.ai) CLI (`higgsfield auth login`; 3D elements, uses your credits).
+
+`npm run doctor` lists all of this for your machine.
 
 ## The tabs
 
-Two tabs. **Idea** is optional: use it when you want help finding or planning a video. **Video** is where every video lives.
+Two tabs. **Ideas** is optional: use it when you want help finding or planning a video. **Videos** is where every video lives.
 
-**Idea**
+**Ideas**
 - **Inspiration:** paste TikTok / Instagram / YouTube links or drop screen recordings. Each one is downloaded, transcribed and broken down: hook, format, structure, why it works, how to use it for your brand.
 - **Ideas:** generate ideas (topic, funnel stage, safe ↔ wild) with the local model or with Claude in the chat. 👍 / 👎 teaches the engine your taste, **Storyboard it →** turns one into a plan.
 - **Plans:** describe a messy idea → **Make storyboard**. Frames appear as stick figures right away, then AI sketches replace them one by one. Click a frame to edit the shot, ↻ redraws it. "Change something…" re-plans with your note and keeps the sketches that didn't change. **Shoot day** has the filming order and checklists, **Script** is the table to read from, **Results** is where you type the numbers after posting.
 
-**Video**
+**Videos**
 - All your videos, newest first, with what each is waiting on. **＋ New video**: title, what it's about, drop the footage. Then tell Claude "Work on video project &lt;id&gt;". A plan's **Send to editing** creates a video with the plan as its brief.
 - Open a video and switch between **Preview** (the monitor: watch the live preview, answer Claude's questions about music, B-roll and endings as renders of your real video, leave timestamped notes) and **Edit** (the timeline: rearrange clips, camera shots, graphics, sounds and music yourself, then press **Hand to Claude**; Claude respects what you touched).
 - A badge on the tab counts the questions Claude is waiting on.
@@ -59,7 +70,7 @@ npm run workspace -- use ~/my-brand        # writes LAB_WORKSPACE to .env
 
 Start from `examples/workspace` (a fictional studio app called Planly): edit `workspace.json`, `brand/context.md` and `brand/theme.json`, swap the logos in `brand/assets/`. Put the workspace in its own private git repo if you want history for your plans and projects.
 
-**Language:** the workspace's `language` sets the UI and everything the AI writes. English and Bulgarian are built in; adding a language means one dictionary file per part (see `CLAUDE.md`).
+**Language:** the workspace's `language` sets the UI and everything the AI writes. Switch it with **БГ / EN** in the header. English and Bulgarian are built in; adding a language means one dictionary file per part (see `CLAUDE.md`).
 
 ## Models: free by default
 
@@ -86,6 +97,8 @@ The rules Claude follows are in `CLAUDE.md` and `editor/CLAUDE.md`; your workspa
 
 ```bash
 npm run labs                 # planning (:4500) + editor (:4400); open :4500
+npm run setup                # install the local tools (safe to re-run) · setup -- images: local image model
+npm run doctor               # what's ready on this machine and in the workspace
 npm run plan                 # planner CLI (lists commands): new, show, draw, ideas, vote, inspo…
 npm run edit                 # editor CLI (lists commands): start, ingest, autocut, check, render…
 npm run studio               # Remotion Studio (design system gallery)

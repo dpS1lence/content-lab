@@ -1,6 +1,6 @@
 # Labs: conventions
 
-Labs plans short-form videos before filming (idea → storyboard of 5-8 sketched shots → shoot day → script → results) and edits the footage afterwards with AI. One app at http://localhost:4500 with two tabs: **Idea** (Inspiration · Ideas · Plans, all optional; this repo's `app/` + `src/`) and **Video** (every video, ＋ New video, and per video **Preview** = the monitor and **Edit** = the timeline; the editor in `editor/`, its own server on :4400, embedded with `?embed=1`). A video doesn't have to start from a plan. Video work follows `editor/CLAUDE.md`.
+Labs plans short-form videos before filming (idea → storyboard of 5-8 sketched shots → shoot day → script → results) and edits the footage afterwards with AI. One app at http://localhost:4500 with two tabs: **Ideas** (Inspiration · Ideas · Plans, all optional; this repo's `app/` + `src/`) and **Videos** (every video, ＋ New video, and per video **Preview** = the monitor and **Edit** = the timeline; the editor in `editor/`, its own server on :4400, embedded with `?embed=1`). A video doesn't have to start from a plan. Video work follows `editor/CLAUDE.md`.
 
 ## Workspaces: the brand lives outside the code
 Everything brand-specific (the brand file, playbook, colors, logos, plans, ideas, inspiration, video projects, API keys, brand rules for Claude) lives in a **workspace** folder, picked with `LAB_WORKSPACE` in `.env` (default `./workspace`, created from `examples/workspace`). See `shared/workspace.ts`.
@@ -10,7 +10,7 @@ Everything brand-specific (the brand file, playbook, colors, logos, plans, ideas
 - Use only real features/prices/offers from the workspace's `brand/context.md`.
 
 ## Language
-The workspace sets the language (`en` or `bg`) of the UI and of everything the AI writes (plans, ideas, breakdowns, logs, decisions in the monitor). Shot `visual` fields stay English for the image models.
+The workspace sets the language (`en` or `bg`) of the UI and of everything the AI writes (plans, ideas, breakdowns, logs, decisions in the monitor). The БГ / EN switch in the Labs header saves it to `workspace.json` and restarts both servers in it (`saveLanguage()` in `shared/workspace.ts`). Shot `visual` fields stay English for the image models.
 - Code is English. User-facing strings are English source strings wrapped in `t()`; translations are dictionaries keyed by the English text:
   planner UI `app/src/i18n.ts` (+ `app/src/i18n/bg.*.ts`), Node messages `shared/i18n.ts` (+ `shared/i18n.bg.ts`, `shared/i18n.editor.bg.ts`), editor UI `editor/dashboard/src/i18n.ts` (+ `i18n/bg.*.ts`), text in videos and editor data `editor/brand/i18n.ts` (+ `i18n.bg.ts`).
 - Prompts are English and say which language to write in (`LANG_NAME`); the brand comes from `config.brand` and the brand file, never hard-coded.
@@ -44,9 +44,9 @@ Votes: 👍/👎 moves an idea from the stack to the Liked / Disliked pile (chan
 `npm run plan -- ideas --n 6 [--topic …]` still runs the local engine.
 
 ## Commands
-- `npm run labs`: all of Labs (planning :4500 + editing :4400; open http://localhost:4500). `npm run lab` starts only planning; the Video tab can start the editor on demand (`src/videolab.ts`).
+- `npm run labs`: all of Labs (planning :4500 + editing :4400; open http://localhost:4500). `npm run lab` starts only planning; the Videos tab can start the editor on demand (`src/videolab.ts`).
 - `npm run plan -- status|list|new|show|revise|draw|frame|ideas|vote|learn|inspo|stats|log` (see `scripts/cli.ts` header)
 - `npm run edit -- <command>`: the editor CLI (see `editor/CLAUDE.md`)
 - `npm run workspace -- show|new|use|link`
-- `npm run setup` (yt-dlp, mlx-whisper, better text model) · `npm run setup -- images` (local image model)
+- `npm run setup` (yt-dlp, mlx-whisper, PySceneDetect, DeepFilterNet, a better text model) · `npm run setup -- images` (local image model) · `npm run doctor` (what's missing and how to fix it; run it when a tool or key seems to be missing)
 - `npm run typecheck` · `npm run check:private`

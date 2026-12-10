@@ -1,5 +1,5 @@
 /**
- * The Video tab: the editor (editor/, its own server) inside Labs. Labs starts it on demand. The frame
+ * The Videos tab: the editor (editor/, its own server) inside Labs. Labs starts it on demand. The frame
  * stays mounted once opened, so switching tabs doesn't reload the player.
  *
  * Addresses: Labs #/video, #/video/new, #/video/<id>, #/video/<id>/edit are the editor's #/, #/new,
@@ -71,12 +71,12 @@ export const Montage = ({ visible, route, onRoute, onWaiting }: { visible: boole
     }
   };
 
-  if (vl?.ok) return <iframe ref={frame} className="montage" title={t("Video|tab")} src={src} hidden={!visible} allow="autoplay; fullscreen; clipboard-write" />;
+  if (vl?.ok) return <iframe ref={frame} className="montage" title={t("Videos|tab")} src={src} hidden={!visible} allow="autoplay; fullscreen; clipboard-write" />;
   if (!visible) return null;
   return (
     <main className="page">
       <section className="card montage-off">
-        <h1>{t("Video|tab")}</h1>
+        <h1>{t("Videos|tab")}</h1>
         {vl === null ? (
           <p className="muted">{t("Checking…")}</p>
         ) : !vl.installed ? (
