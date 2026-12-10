@@ -1,0 +1,19 @@
+node_modules
+.env
+.DS_Store
+*.tmp
+
+# Your data lives in a workspace, never in this repo (see README → Workspaces)
+/workspace/
+CLAUDE.local.md
+
+# Generated on every start from the active workspace (shared/workspace.ts → linkWorkspace)
+editor/brand/theme.json
+editor/public/brand
+editor/public/footage
+
+# Editor build output and caches
+editor/out
+editor/work
+editor/dist
+.private-words

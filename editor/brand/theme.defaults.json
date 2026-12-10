@@ -1,0 +1,35 @@
+{
+  "color": {
+    "primary": "#2563eb",
+    "primaryDark": "#1d4ed8",
+    "primaryLight": "#60a5fa",
+    "lilac": "#bfdbfe",
+    "surface": "#ffffff",
+    "surfaceTint": "#eff6ff",
+    "ink": "#0f172a",
+    "inkMuted": "#64748b",
+    "border": "#e2e8f0",
+    "indigo": "#4338ca",
+    "azure": "#06b6d4",
+    "success": "#10b981",
+    "danger": "#ef4444",
+    "star": "#fbbf24",
+    "black": "#000000",
+    "white": "#ffffff",
+    "deep": "#1e3a8a",
+    "deepest": "#172554"
+  },
+  "brand": {
+    "name": "Brand",
+    "url": "example.com",
+    "tagline": "",
+    "cta": ""
+  },
+  "captionStyle": "pill",
+  "language": "en",
+  "logos": {
+    "excel": "brand/logos/sheet.png",
+    "viber": "brand/logos/chat.png",
+    "notebook": "brand/logos/notebook.png"
+  }
+}

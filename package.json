@@ -1,0 +1,41 @@
+{
+  "name": "content-lab",
+  "version": "1.0.0",
+  "description": "AI video lab: plan short-form videos (ideas → storyboard → shoot plan) and edit the footage with AI (auto-cut, captions, motion graphics, review), all in one local app.",
+  "private": true,
+  "type": "module",
+  "license": "SEE LICENSE IN LICENSE",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "labs": "tsx scripts/labs.ts",
+    "lab": "tsx watch --clear-screen=false --exclude 'workspace/**' scripts/server.ts",
+    "plan": "tsx scripts/cli.ts",
+    "edit": "tsx editor/scripts/lab.ts",
+    "editor": "npm run -w editor lab",
+    "studio": "npm run -w editor studio",
+    "workspace": "tsx scripts/workspace.ts",
+    "setup": "bash scripts/setup.sh",
+    "check:private": "tsx scripts/check-private.ts",
+    "postinstall": "tsx scripts/workspace.ts link",
+    "typecheck": "tsx scripts/workspace.ts link && tsc --noEmit -p . && tsc --noEmit -p app && npm run -w editor typecheck"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.8.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8"
+  },
+  "workspaces": [
+    "editor"
+  ]
+}

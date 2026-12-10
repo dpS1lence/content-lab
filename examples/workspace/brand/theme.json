@@ -1,0 +1,14 @@
+{
+  "color": {
+    "primary": "#0f9d8a",
+    "primaryDark": "#0b7a6b",
+    "primaryLight": "#34c9b4",
+    "lilac": "#b8efe6",
+    "surfaceTint": "#ecfbf8",
+    "indigo": "#155e75",
+    "azure": "#38bdf8",
+    "deep": "#083d44",
+    "deepest": "#052a2f"
+  },
+  "captionStyle": "pill"
+}

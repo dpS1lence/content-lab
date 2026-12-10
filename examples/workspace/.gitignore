@@ -1,0 +1,10 @@
+# If you keep your workspace in its own (private) git repo: the data is small JSON; media stays local.
+.env
+.DS_Store
+footage/
+plans/*/frames
+plans/.trash
+inspiration/*/*
+!inspiration/*/item.json
+inspiration/.trash
+memory/activity.json

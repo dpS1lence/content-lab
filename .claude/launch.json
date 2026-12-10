@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "labs",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "labs"
+      ],
+      "port": 4500
+    },
+    {
+      "name": "content-lab",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "lab"
+      ],
+      "port": 4500
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "Planly (example)",
+  "language": "en",
+  "footage": "footage",
+  "brand": {
+    "name": "Planly",
+    "url": "planly.example",
+    "description": "a booking and scheduling app for small studios (yoga, dance, music lessons): classes, bookings, reminders and payments in one place",
+    "tagline": "Your studio, booked solid",
+    "cta": "Book a free demo"
+  }
+}
