@@ -19,13 +19,17 @@ Needs Node 22+, ffmpeg and (for the free local engine) [Ollama](https://ollama.c
 
 ## The tabs
 
-- **Plan:** describe a messy idea → **Make storyboard**. Frames appear as stick figures right away, then AI sketches replace them one by one. Click a frame to edit the shot, ↻ redraws it. "Change something…" re-plans with your note and keeps the sketches that didn't change. **Shoot day** has the filming order and checklists, **Script** is the table to read from, **Results** is where you type the numbers after posting.
-- **Ideas:** generate ideas (topic, funnel stage, safe ↔ wild) with the local model or with Claude in the chat. 👍 / 👎 teaches the engine your taste, **Storyboard it →** turns one into a plan.
-- **Inspiration:** paste TikTok / Instagram / YouTube links or drop screen recordings. Each one is downloaded, transcribed and broken down: hook, format, structure, why it works, how to use it for your brand.
-- **Edit:** the editor's monitor. Create a video (**＋ New video**: title, prompt, footage), then tell Claude "Work on video project &lt;id&gt;". Watch the live preview, answer its questions (music, B-roll, endings, all as renders of your real video) and leave timestamped notes.
-- **Timeline:** rearrange the edit yourself (clips, camera shots, graphics, sounds, music), then press **Hand to Claude**. Claude respects what you touched.
+Two tabs. **Idea** is optional: use it when you want help finding or planning a video. **Video** is where every video lives.
 
-Plan → More → **Send to editing** turns a plan into a video project with the plan as its brief.
+**Idea**
+- **Inspiration:** paste TikTok / Instagram / YouTube links or drop screen recordings. Each one is downloaded, transcribed and broken down: hook, format, structure, why it works, how to use it for your brand.
+- **Ideas:** generate ideas (topic, funnel stage, safe ↔ wild) with the local model or with Claude in the chat. 👍 / 👎 teaches the engine your taste, **Storyboard it →** turns one into a plan.
+- **Plans:** describe a messy idea → **Make storyboard**. Frames appear as stick figures right away, then AI sketches replace them one by one. Click a frame to edit the shot, ↻ redraws it. "Change something…" re-plans with your note and keeps the sketches that didn't change. **Shoot day** has the filming order and checklists, **Script** is the table to read from, **Results** is where you type the numbers after posting.
+
+**Video**
+- All your videos, newest first, with what each is waiting on. **＋ New video**: title, what it's about, drop the footage. Then tell Claude "Work on video project &lt;id&gt;". A plan's **Send to editing** creates a video with the plan as its brief.
+- Open a video and switch between **Preview** (the monitor: watch the live preview, answer Claude's questions about music, B-roll and endings as renders of your real video, leave timestamped notes) and **Edit** (the timeline: rearrange clips, camera shots, graphics, sounds and music yourself, then press **Hand to Claude**; Claude respects what you touched).
+- A badge on the tab counts the questions Claude is waiting on.
 
 ## Workspaces
 

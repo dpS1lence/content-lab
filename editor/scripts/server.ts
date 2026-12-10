@@ -87,11 +87,23 @@ const api = async (req: IncomingMessage, res: ServerResponse, url: URL) => {
 
   if (!id) {
     const all = await listProjects();
-    return json(
-      res,
-      200,
-      all.map((p) => ({ id: p.id, title: p.title, status: p.status, updated: p.updated, funnel: p.strategy.funnel, poster: posterFor(p.id, p.footage[0]?.id) })),
+    // For the video list: how many questions wait for the user, and when Claude last did something.
+    const summaries = await Promise.all(
+      all.map(async (p) => {
+        const r = await loadReview(p.id);
+        return {
+          id: p.id,
+          title: p.title,
+          status: p.status,
+          updated: p.updated,
+          funnel: p.strategy.funnel,
+          poster: posterFor(p.id, p.footage[0]?.id),
+          waiting: r.decisions.filter((x) => !x.answer).length,
+          lastActivity: r.activity.at(-1)?.at ?? null,
+        };
+      }),
     );
+    return json(res, 200, summaries);
   }
 
   if (!r2 && m === "GET") {

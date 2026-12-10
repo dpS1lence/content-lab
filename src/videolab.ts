@@ -1,6 +1,6 @@
 /**
  * The Video Lab (editor/) is the editing half of Labs. It runs as its own server (port 4400);
- * Labs shows it in the Edit tab and can start it on demand.
+ * Labs shows it in its Video tab and can start it on demand.
  */
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -24,11 +24,19 @@ export const videoLabUp = async () => {
   }
 };
 
-export const videoLabStatus = async () => ({
-  url: VIDEO_LAB_URL,
-  ok: await videoLabUp(),
-  installed: fs.existsSync(path.join(VIDEO_LAB, "package.json")),
-});
+/** Is the editor up, and how many of Claude's questions wait for the user (the Video tab's badge)? */
+export const videoLabStatus = async () => {
+  let ok = false;
+  let waiting = 0;
+  try {
+    const r = await fetch(`${VIDEO_LAB_URL}/api/projects`, { signal: AbortSignal.timeout(1500) });
+    ok = r.ok;
+    if (ok) waiting = ((await r.json()) as { waiting?: number }[]).reduce((n, p) => n + (p.waiting ?? 0), 0);
+  } catch {
+    /* down */
+  }
+  return { url: VIDEO_LAB_URL, ok, installed: fs.existsSync(path.join(VIDEO_LAB, "package.json")), waiting };
+};
 
 let starting: Promise<boolean> | null = null;
 

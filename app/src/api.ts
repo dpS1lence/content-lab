@@ -35,7 +35,7 @@ export const api = {
   revise: (id: string, note: string, draw?: string, style?: string) => post<Plan>(`/api/plans/${enc(id)}/revise`, { note, draw, style }),
   draw: (id: string, b: { shotIds?: string[]; provider?: string; style?: string }) => post<{ provider: string; queued: number }>(`/api/plans/${enc(id)}/draw`, b),
   addShot: (id: string, after?: number) => post<Plan>(`/api/plans/${enc(id)}/shots`, { after }),
-  videoLab: () => req<{ url: string; ok: boolean; installed: boolean }>("/api/video-lab"),
+  videoLab: () => req<{ url: string; ok: boolean; installed: boolean; waiting?: number }>("/api/video-lab"),
   startVideoLab: () => post<{ url: string; ok: boolean; installed: boolean }>("/api/video-lab/start"),
   toVideoLab: (id: string) => post<{ id: string; url: string }>(`/api/plans/${enc(id)}/video-lab`),
 

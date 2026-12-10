@@ -10,9 +10,7 @@ const bg: Record<string, string> = {
   "just now": "току-що",
   "{n} min ago": "преди {n} мин",
   "{n} h ago": "преди {n} ч",
-  "Pick a video": "Избери видео",
   "Video": "Видео",
-  "＋ New video…": "＋ Ново видео…",
   "No connection to the editor · reconnecting…": "Няма връзка с монтажа · свързвам се отново…",
   "No connection": "Няма връзка",
   "No videos yet": "Още няма видеа",
@@ -72,5 +70,12 @@ const bg: Record<string, string> = {
   "Brief and files": "Задание и файлове",
   "Upload {n} file": "Качи {n} файл",
   "Upload {n} files": "Качи {n} файла",
+  "Edit|tab": "Монтаж",
+  "Preview|tab": "Преглед",
+  "All videos": "Всички видеа",
+  "Waiting for you · {n}": "Чака те · {n}",
+  "Claude is working": "Claude работи",
+  "This video doesn’t exist (any more).": "Това видео вече го няма.",
+  "Planning first is optional. Have a plan? Open it under Idea and press “Send to editing”.": "Планирането е по желание. Имаш план? Отвори го в „Идея“ и натисни „Изпрати към монтаж“.",
 };
 export default bg;

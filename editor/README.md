@@ -3,13 +3,13 @@
 Make on-brand Shorts (Reels, TikTok, YouTube Shorts) from raw footage: strategy → script → film → auto-edit → review → render → test → publish.
 
 ```bash
-npm run labs         # from the repo root: Labs → http://localhost:4500 (this is its Edit tab)
+npm run labs         # from the repo root: Labs → http://localhost:4500 (its Video tab)
 npm run editor       # only the editor's monitor → http://localhost:4400
 ```
 
 ## How it works
 
-Click **＋ New** in the monitor, give it a title and a prompt, and drop in the footage plus any logos, photos, documents or music. Then open a new chat with Claude and send the line it shows you ("Work on video project …"). Claude does the work (script, cuts, B-roll, sound, renders) and you follow along in the **monitor**:
+On the **Video** tab click **＋ New video**, give it a title and a prompt, and drop in the footage plus any logos, photos, documents or music. Then open a new chat with Claude and send the line it shows you ("Work on video project …"). Claude does the work (script, cuts, B-roll, sound, renders) and you follow along in the **monitor**:
 
 - **Live preview:** updates as Claude edits the project.
 - **Your turn:** when there's a taste call (hook, B-roll, music, approving the cut), Claude asks here. You click an option and can add a note.

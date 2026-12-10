@@ -1,7 +1,7 @@
 /**
- * Video Lab monitor. One screen per video: watch Claude work, see the live preview and renders,
- * pick options when Claude asks, and leave timestamped notes. The Timeline tab (Timeline.tsx) lets the
- * user rearrange the edit by hand and hand it to Claude.
+ * The editor's UI (Labs' Video tab): the list of videos, + New video, and per video two views:
+ * Preview (the monitor: watch Claude work, the live preview and renders, pick options when Claude asks,
+ * leave timestamped notes) and Edit (Timeline.tsx: rearrange the edit by hand and hand it to Claude).
  */
 import { Player, type PlayerRef } from "@remotion/player";
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -32,20 +32,72 @@ const store = {
   },
 };
 
-/** Inside Labs (the Edit tab, ?embed=1) the Labs header already shows the logo: keep only the project bar. */
+/** Inside Labs (its Video tab, ?embed=1) the Labs header already shows the logo: no header of our own. */
 const EMBED = new URLSearchParams(location.search).has("embed");
+
 /**
- * The monitor lives inside Labs (Edit and Timeline in its header). Opened on its own, it hands over to
- * Labs when Labs is running; if Labs is down it still works standalone.
+ * Routes: #/ = all videos, #/new = a new video, #/v/<id> = the video's preview (the monitor),
+ * #/v/<id>/edit = its timeline. Labs shows the same places as #/video, #/video/new, #/video/<id>(/edit).
+ */
+type Route =
+  | { page: "list" }
+  | { page: "new" }
+  | { page: "video"; id: string; view: "preview" | "edit" };
+const parse = (hash: string): Route => {
+  const m = hash.match(/^#\/v\/([^/]+)(\/edit)?$/);
+  if (m)
+    return {
+      page: "video",
+      id: decodeURIComponent(m[1]),
+      view: m[2] ? "edit" : "preview",
+    };
+  if (hash === "#/new") return { page: "new" };
+  const last = store.get("lab.project"); // #/timeline was the old address of the last video's timeline
+  if (hash === "#/timeline" && last)
+    return { page: "video", id: last, view: "edit" };
+  return { page: "list" };
+};
+const videoHash = (id: string, view: "preview" | "edit" = "preview") =>
+  `#/v/${encodeURIComponent(id)}${view === "edit" ? "/edit" : ""}`;
+const go = (hash: string) => (location.hash = hash);
+/** This page's address as Labs writes it (#/v/x/edit → #/video/x/edit). */
+const labsHash = (hash: string) => {
+  const r = parse(hash);
+  return r.page === "new"
+    ? "#/video/new"
+    : r.page === "video"
+      ? `#/video/${encodeURIComponent(r.id)}${r.view === "edit" ? "/edit" : ""}`
+      : "#/video";
+};
+
+/**
+ * The monitor lives inside Labs. Opened on its own, it hands over to Labs when Labs is running;
+ * if Labs is down it still works standalone.
  */
 const LABS_URL = "http://localhost:4500";
 if (!EMBED)
   void fetch(LABS_URL, { mode: "no-cors" })
-    .then(() => location.replace(`${LABS_URL}/${location.hash === "#/timeline" ? "#/timeline" : "#/edit"}`))
+    .then(() => location.replace(`${LABS_URL}/${labsHash(location.hash)}`))
     .catch(() => {});
+/** Inside Labs: tell it where we are (so its address and reloads follow) and how many questions wait. */
+const toLabs = (
+  msg:
+    | { type: "labs:route"; hash: string }
+    | { type: "labs:waiting"; n: number },
+) => {
+  if (EMBED && window.parent !== window) window.parent.postMessage(msg, "*");
+};
 document.documentElement.classList.toggle("embed", EMBED);
 document.documentElement.lang = lang;
-const STATUS_LABEL: Record<string, string> = { idea: t("idea"), script: t("script"), filmed: t("filmed"), editing: t("editing"), review: t("review"), ready: t("ready"), published: t("published") };
+const STATUS_LABEL: Record<string, string> = {
+  idea: t("idea"),
+  script: t("script"),
+  filmed: t("filmed"),
+  editing: t("editing"),
+  review: t("review"),
+  ready: t("ready"),
+  published: t("published"),
+};
 const statusLabel = (s: string) => STATUS_LABEL[s] ?? s;
 
 const fmt = (ms: number) => {
@@ -62,8 +114,8 @@ const ago = (iso: string) => {
 
 const App = () => {
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
-  const [id, setId] = useState<string | null>(null);
   const [d, setD] = useState<Detail | null>(null);
+  const [missing, setMissing] = useState(false);
   const [live, setLive] = useState(false);
   const [, tick] = useState(0);
   const [route, setRoute] = useState(location.hash);
@@ -71,27 +123,50 @@ const App = () => {
   useEffect(() => {
     const on = () => setRoute(location.hash);
     addEventListener("hashchange", on);
-    return () => removeEventListener("hashchange", on);
+    // Labs moves us (its Video tab, "Send to editing") by message: changing our src would reload the player.
+    const onMsg = (e: MessageEvent) => {
+      if (
+        e.source === window.parent &&
+        e.data?.type === "labs:go" &&
+        typeof e.data.hash === "string"
+      )
+        go(e.data.hash);
+    };
+    addEventListener("message", onMsg);
+    return () => {
+      removeEventListener("hashchange", on);
+      removeEventListener("message", onMsg);
+    };
   }, []);
-  const creating = route === "#/new";
-  // Labs shows the timeline as its own header tab (an iframe on ?embed=1#/timeline), next to Edit.
-  const onTimeline = route === "#/timeline";
-  const setCreating = (on: boolean) => (location.hash = on ? "#/new" : "");
+  const r = parse(route);
+  const id = r.page === "video" ? r.id : null;
+  useEffect(
+    () => toLabs({ type: "labs:route", hash: labsHash(route) }),
+    [route],
+  );
+  useEffect(
+    () => void document.documentElement.classList.toggle("has-bar", !!id),
+    [id],
+  );
 
   const loadProjects = useCallback(async () => {
     const ps = await api.projects();
     setProjects(ps);
-    setId((cur) => cur ?? (ps.find((p) => p.id === store.get("lab.project")) ?? ps[0])?.id ?? null);
+    toLabs({ type: "labs:waiting", n: ps.reduce((n, p) => n + p.waiting, 0) });
   }, []);
   const loadProject = useCallback(async () => {
-    if (id) setD(await api.project(id).catch(() => null));
+    if (!id) return;
+    const got = await api.project(id).catch(() => null);
+    setMissing(!got);
+    if (got) setD(got);
   }, [id]);
 
   useEffect(() => void loadProjects(), [loadProjects]);
-  useEffect(() => subscribe(null, loadProjects, () => {}), [loadProjects]);
+  useEffect(() => subscribe(null, loadProjects, setLive), [loadProjects]);
   useEffect(() => {
     if (!id) return;
     store.set("lab.project", id);
+    setMissing(false);
     void loadProject();
     return subscribe(id, loadProject, setLive);
   }, [id, loadProject]);
@@ -100,79 +175,167 @@ const App = () => {
     return () => clearInterval(t);
   }, []);
 
-  const current = projects?.find((p) => p.id === id);
-  // Inside Labs the picker is the video's title: the name as text (arrow right after it) with an invisible <select> over it.
-  const titlePicker = () =>
-    projects?.length ? (
-      <label className="title-pick">
-        <h1>{current?.title ?? t("Pick a video")}</h1>
-        {picker()}
-      </label>
-    ) : null;
-  const picker = () =>
-    projects?.length ? (
-      <select
-        aria-label={t("Video")}
-        value={creating ? "__new__" : id ?? ""}
-        onChange={(e) => {
-          if (e.target.value === "__new__") return setCreating(true);
-          setCreating(false);
-          setId(e.target.value);
-        }}
-      >
-        <option value="__new__">{t("＋ New video…")}</option>
-        {projects.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.title}
-          </option>
-        ))}
-      </select>
-    ) : null;
+  // Switching Preview ↔ Edit keeps the loaded video; another video waits for its own data.
+  const video = d && d.project.id === id ? d : null;
   // Only speaks up when the live connection drops (after a grace period, so page loads don't flash it).
-  const offline = !live && !!d && Date.now() - loadedAt.current > 3000;
+  const offline =
+    !live && projects !== null && Date.now() - loadedAt.current > 3000;
 
   return (
     <>
       {EMBED ? (
-        offline ? <div className="offline-bar">{t("No connection to the editor · reconnecting…")}</div> : null
+        offline ? (
+          <div className="offline-bar">
+            {t("No connection to the editor · reconnecting…")}
+          </div>
+        ) : null
       ) : (
         <header>
-          <a className="logo" href="/" aria-label="labs">
+          <a className="logo" href="#/" aria-label="labs">
             <img src={labsMark} alt="" />
             <span>labs</span>
           </a>
           <div className="grow" />
-          {picker()}
           {offline ? <span className="live">{t("No connection")}</span> : null}
         </header>
       )}
-      {creating ? (
+      {r.page === "new" ? (
         <NewVideo
-          onClose={() => setCreating(false)}
+          onClose={() => go("#/")}
           onCreated={async (newId) => {
             await loadProjects();
-            setId(newId);
-            setCreating(false);
+            go(videoHash(newId));
           }}
         />
-      ) : projects && !projects.length ? (
-        <div className="empty">
-          <h2>{t("No videos yet")}</h2>
-          <p>{t("Create one, upload the footage and files, then tell Claude in a new chat.")}</p>
-          <button className="new big" onClick={() => setCreating(true)}>{t("＋ New video")}</button>
-        </div>
-      ) : d ? (
-        onTimeline ? (
-          <TimelineView key={d.project.id} d={d} title={EMBED ? titlePicker() : null} />
-        ) : (
-          <Monitor d={d} reload={loadProject} title={EMBED ? titlePicker() : null} />
-        )
+      ) : r.page === "list" ? (
+        <VideoList projects={projects} />
       ) : (
-        <div className="empty">{t("Loading…")}</div>
+        <>
+          <VideoBar
+            id={r.id}
+            title={
+              video?.project.title ??
+              projects?.find((p) => p.id === r.id)?.title ??
+              ""
+            }
+            view={r.view}
+          />
+          {video ? (
+            r.view === "edit" ? (
+              <TimelineView key={video.project.id} d={video} title={<></>} />
+            ) : (
+              <Monitor d={video} reload={loadProject} title={<></>} />
+            )
+          ) : (
+            <div className="empty">
+              {missing
+                ? t("This video doesn’t exist (any more).")
+                : t("Loading…")}
+            </div>
+          )}
+        </>
       )}
     </>
   );
 };
+
+/** Home of the Video tab: every video with what it's waiting on; videos waiting for the user come first. */
+const VideoList: React.FC<{ projects: ProjectSummary[] | null }> = ({
+  projects: all,
+}) => {
+  const projects = all && [
+    ...all.filter((p) => p.waiting),
+    ...all.filter((p) => !p.waiting),
+  ];
+  return (
+    <div className="videos">
+      <a className="new big" href="#/new">
+        {t("＋ New video")}
+      </a>
+      {projects === null ? (
+        <p className="muted">{t("Loading…")}</p>
+      ) : !projects.length ? (
+        <div className="empty small">
+          <h2>{t("No videos yet")}</h2>
+          <p>
+            {t(
+              "Create one, upload the footage and files, then tell Claude in a new chat.",
+            )}
+          </p>
+        </div>
+      ) : (
+        <ul className="vlist">
+          {projects.map((p) => {
+            const working =
+              !p.waiting &&
+              p.lastActivity &&
+              Date.now() - new Date(p.lastActivity).getTime() < 3 * 60_000;
+            return (
+              <li key={p.id}>
+                <a href={videoHash(p.id)}>
+                  {p.poster ? (
+                    <img src={p.poster} alt="" loading="lazy" />
+                  ) : (
+                    <span className="noposter" />
+                  )}
+                  <span className="vmeta">
+                    <span className="vtitle">{p.title}</span>
+                    <span className="vsub">
+                      {p.waiting ? (
+                        <span className="vstate wait">
+                          {t("Waiting for you · {n}", { n: p.waiting })}
+                        </span>
+                      ) : working ? (
+                        <span className="vstate work">
+                          {t("Claude is working")}
+                        </span>
+                      ) : (
+                        <span className="vstate">{statusLabel(p.status)}</span>
+                      )}
+                      <span className="muted">{ago(p.updated)}</span>
+                    </span>
+                  </span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p className="muted hint">
+        {t(
+          "Planning first is optional. Have a plan? Open it under Idea and press “Send to editing”.",
+        )}
+      </p>
+    </div>
+  );
+};
+
+/** Top of a video: back to all videos, its title, and the Preview / Edit switch. */
+const VideoBar: React.FC<{
+  id: string;
+  title: string;
+  view: "preview" | "edit";
+}> = ({ id, title, view }) => (
+  <div className="vbar">
+    <a
+      className="vback"
+      href="#/"
+      aria-label={t("All videos")}
+      title={t("All videos")}
+    >
+      ←
+    </a>
+    <h1 className="vbar-title">{title}</h1>
+    <nav className="vswitch">
+      <a className={view === "preview" ? "on" : ""} href={videoHash(id)}>
+        {t("Preview|tab")}
+      </a>
+      <a className={view === "edit" ? "on" : ""} href={videoHash(id, "edit")}>
+        {t("Edit|tab")}
+      </a>
+    </nav>
+  </div>
+);
 
 const Monitor: React.FC<{ d: Detail; reload: () => Promise<void>; title?: React.ReactNode }> = ({ d, reload, title }) => {
   const { project, review } = d;

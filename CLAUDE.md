@@ -1,6 +1,6 @@
 # Labs: conventions
 
-Labs plans short-form videos before filming (idea → storyboard of 5-8 sketched shots → shoot day → script → results) and edits the footage afterwards with AI. One app at http://localhost:4500: **Plan · Ideas · Inspiration** live in this repo's `app/` + `src/`; **Edit** and **Timeline** embed the editor in `editor/` (its own server on :4400, opened with `?embed=1`). Video work follows `editor/CLAUDE.md`.
+Labs plans short-form videos before filming (idea → storyboard of 5-8 sketched shots → shoot day → script → results) and edits the footage afterwards with AI. One app at http://localhost:4500 with two tabs: **Idea** (Inspiration · Ideas · Plans, all optional; this repo's `app/` + `src/`) and **Video** (every video, ＋ New video, and per video **Preview** = the monitor and **Edit** = the timeline; the editor in `editor/`, its own server on :4400, embedded with `?embed=1`). A video doesn't have to start from a plan. Video work follows `editor/CLAUDE.md`.
 
 ## Workspaces: the brand lives outside the code
 Everything brand-specific (the brand file, playbook, colors, logos, plans, ideas, inspiration, video projects, API keys, brand rules for Claude) lives in a **workspace** folder, picked with `LAB_WORKSPACE` in `.env` (default `./workspace`, created from `examples/workspace`). See `shared/workspace.ts`.
@@ -44,7 +44,7 @@ Votes: 👍/👎 moves an idea from the stack to the Liked / Disliked pile (chan
 `npm run plan -- ideas --n 6 [--topic …]` still runs the local engine.
 
 ## Commands
-- `npm run labs`: all of Labs (planning :4500 + editing :4400; open http://localhost:4500). `npm run lab` starts only planning; the Edit tab can start the editor on demand (`src/videolab.ts`).
+- `npm run labs`: all of Labs (planning :4500 + editing :4400; open http://localhost:4500). `npm run lab` starts only planning; the Video tab can start the editor on demand (`src/videolab.ts`).
 - `npm run plan -- status|list|new|show|revise|draw|frame|ideas|vote|learn|inspo|stats|log` (see `scripts/cli.ts` header)
 - `npm run edit -- <command>`: the editor CLI (see `editor/CLAUDE.md`)
 - `npm run workspace -- show|new|use|link`

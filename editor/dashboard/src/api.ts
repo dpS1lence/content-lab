@@ -7,7 +7,18 @@ import type { Handoff } from "../../scripts/lib/handoff";
 import type { HistoryView } from "../../scripts/lib/history";
 import type { Filmstrip } from "../../scripts/lib/strips";
 
-export type ProjectSummary = { id: string; title: string; status: string; updated: string; funnel: string; poster: string | null };
+export type ProjectSummary = {
+  id: string;
+  title: string;
+  status: string;
+  updated: string;
+  funnel: string;
+  poster: string | null;
+  /** Open questions from Claude. */
+  waiting: number;
+  /** When Claude last logged something (ISO), for "Claude is working". */
+  lastActivity: string | null;
+};
 export type Detail = {
   project: Project;
   transcripts: Record<string, Word[]>;

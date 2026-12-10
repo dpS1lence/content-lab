@@ -1,7 +1,7 @@
 /**
  * npm run labs: start all of Labs with one command.
  *   planning  →  http://localhost:4500   ← open this one
- *   editing (editor/) → http://localhost:4400   (shown inside Labs in the Edit and Timeline tabs)
+ *   editing (editor/) → http://localhost:4400   (shown inside Labs in its Video tab)
  * Ctrl+C stops both. If the editor is already running, it is left alone.
  */
 import { spawn, type ChildProcess } from "node:child_process";

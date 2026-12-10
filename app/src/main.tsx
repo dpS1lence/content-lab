@@ -1,7 +1,8 @@
 /**
- * Labs: one app for short-form videos. Plan (idea → storyboard → shoot day), Ideas (engine with memory),
- * Inspiration (saved TikToks/Reels), Editing (the Video Lab editing engine, embedded) and Timeline (its
- * hand-editable timeline, embedded).
+ * Labs: one app for short-form videos, two tabs.
+ *   Idea:  Inspiration (saved TikToks/Reels), Ideas (engine with memory), Plans (storyboard → shoot day).
+ *          All optional: a video doesn't have to start here.
+ *   Video: the editor (editor/, embedded): every video, + New video, and per video Preview and Edit.
  * Everything updates live: the UI, the CLI and Claude all write the same JSON files.
  */
 import { StrictMode, useCallback, useEffect, useState } from "react";
@@ -47,12 +48,30 @@ const App = () => {
 
   const go = (hash: string) => (location.hash = hash);
   const [, page, id] = route.split("/");
-  const tab = page === "ideas" ? "ideas" : page === "inspiration" ? "inspiration" : page === "edit" ? "edit" : page === "timeline" ? "timeline" : "plan";
+  // #/edit, #/timeline and #/preview are old addresses of the editor's tabs.
+  const isVideo = ["video", "edit", "timeline", "preview"].includes(page);
+  const sub = page === "ideas" ? "ideas" : page === "inspiration" ? "inspiration" : "plans";
+  // Each tab reopens where you left it; clicking the tab you're on goes to its start.
+  const [lastIdea, setLastIdea] = useState(isVideo ? "#/ideas" : route);
+  const [lastVideo, setLastVideo] = useState(isVideo ? route : "#/video");
+  useEffect(() => void (isVideo ? setLastVideo(route) : setLastIdea(route)), [route, isVideo]);
   // The editor stays mounted once opened, so its player doesn't reload when you switch tabs.
-  const [editOpened, setEditOpened] = useState(tab === "edit");
-  useEffect(() => void (tab === "edit" && setEditOpened(true)), [tab]);
-  const [timelineOpened, setTimelineOpened] = useState(tab === "timeline");
-  useEffect(() => void (tab === "timeline" && setTimelineOpened(true)), [tab]);
+  const [videoOpened, setVideoOpened] = useState(isVideo);
+  useEffect(() => void (isVideo && setVideoOpened(true)), [isVideo]);
+  // The editor reports its own moves: follow them in the address bar without moving it back.
+  const onVideoRoute = useCallback((h: string) => {
+    if (!location.hash.startsWith("#/video") && !["#/edit", "#/timeline", "#/preview"].includes(location.hash)) return;
+    if (location.hash !== h) history.replaceState(null, "", h);
+    setRoute(h);
+  }, []);
+  // Questions from Claude waiting in any video: a badge on the Video tab.
+  const [waiting, setWaiting] = useState(0);
+  useEffect(() => {
+    const poll = () => void api.videoLab().then((v) => setWaiting(v.waiting ?? 0)).catch(() => {});
+    poll();
+    const timer = setInterval(poll, 20000);
+    return () => clearInterval(timer);
+  }, []);
 
   return (
     <Lab.Provider value={{ rev, status, go }}>
@@ -62,11 +81,11 @@ const App = () => {
           <img className="mark" src="/brand/logo-mark.png" alt="labs" />
         </a>
         <nav>
-          <a className={tab === "plan" ? "on" : ""} href="#/">{t("Plan")}</a>
-          <a className={tab === "ideas" ? "on" : ""} href="#/ideas">{t("Ideas")}</a>
-          <a className={tab === "inspiration" ? "on" : ""} href="#/inspiration">{t("Inspiration")}</a>
-          <a className={tab === "edit" ? "on" : ""} href="#/edit">{t("Editing")}</a>
-          <a className={tab === "timeline" ? "on" : ""} href="#/timeline">{t("Timeline")}</a>
+          <a className={isVideo ? "" : "on"} href={isVideo ? lastIdea : "#/ideas"}>{t("Idea|tab")}</a>
+          <a className={isVideo ? "on" : ""} href={isVideo ? "#/video" : lastVideo}>
+            {t("Video|tab")}
+            {waiting ? <span className="badge" title={t("Claude is waiting for your answer")}>{waiting}</span> : null}
+          </a>
         </nav>
         <div className="grow" />
         {last && Date.now() - new Date(last.at).getTime() < 120_000 ? <span className={`ticker ${last.kind ?? ""}`}>{last.text}</span> : null}
@@ -74,9 +93,17 @@ const App = () => {
         {status && !status.llm.ok ? <span className="engine bad" title={status.llm.hint}>{t("no model")}</span> : null}
         {offline ? <span className="engine bad" title={t("Lost connection to the server; reconnecting…")}>{t("offline")}</span> : null}
       </header>
-      {tab === "edit" || tab === "timeline" ? null : tab === "ideas" ? <IdeasPage /> : tab === "inspiration" ? <InspoPage /> : page === "plan" && id ? <PlanView id={decodeURIComponent(id)} /> : <PlanList />}
-      {editOpened ? <Montage visible={tab === "edit"} /> : null}
-      {timelineOpened ? <Montage visible={tab === "timeline"} view="timeline" /> : null}
+      {isVideo ? null : (
+        <>
+          <nav className="subnav" aria-label={t("Idea|tab")}>
+            <a className={sub === "inspiration" ? "on" : ""} href="#/inspiration">{t("Inspiration")}</a>
+            <a className={sub === "ideas" ? "on" : ""} href="#/ideas">{t("Ideas")}</a>
+            <a className={sub === "plans" ? "on" : ""} href="#/">{t("Plans")}</a>
+          </nav>
+          {sub === "ideas" ? <IdeasPage /> : sub === "inspiration" ? <InspoPage /> : page === "plan" && id ? <PlanView id={decodeURIComponent(id)} /> : <PlanList />}
+        </>
+      )}
+      {videoOpened ? <Montage visible={isVideo} route={isVideo ? route : lastVideo} onRoute={onVideoRoute} onWaiting={setWaiting} /> : null}
     </Lab.Provider>
   );
 };

@@ -6,6 +6,7 @@
  *
  *   t("Render")                     → "Рендерирай" when the workspace is Bulgarian
  *   t("{n} clips", { n: 3 })        → placeholders in {braces}
+ *   t("Edit|tab")                  → "Edit": text after "|" is context, for words that translate differently
  */
 import theme from "../../brand/theme.json";
 
@@ -17,7 +18,7 @@ const words: Record<string, string> =
   lang === "en" ? {} : Object.assign({}, ...Object.entries(dicts).filter(([f]) => f.includes(`/${lang}.`)).map(([, m]) => m.default));
 
 export const t = (en: string, vars?: Record<string, string | number>) => {
-  const s = words[en] || en;
+  const s = words[en] || en.replace(/\|.*$/, "");
   return vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s;
 };
 

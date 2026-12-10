@@ -82,7 +82,7 @@ export const PlanView = ({ id }: { id: string }) => {
               <button onClick={() => copy(d.markdown, t("Shot list copied"))}>{t("Copy shot list")}</button>
               <button onClick={() => copy(t("Work on content plan {id}", { id: p.id }), t("Paste this into a new Claude chat"))}>{t("Ask Claude to improve it")}</button>
               <button onClick={() => window.print()}>{t("Print storyboard")}</button>
-              <Busy busyText={t("Sending…")} onClick={async () => { await api.toVideoLab(p.id); go("#/edit"); }}>{t("Send to editing")}</Busy>
+              <Busy busyText={t("Sending…")} onClick={async () => { const v = await api.toVideoLab(p.id); go(`#/video/${encodeURIComponent(v.id)}`); }}>{t("Send to editing")}</Busy>
               <Busy className="danger" onClick={async () => { if (confirm(t("Move “{title}” to the trash?", { title: p.title }))) { await api.deletePlan(p.id); go("#/"); } }}>{t("Move to trash")}</Busy>
             </div>
           </details>

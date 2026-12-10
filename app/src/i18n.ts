@@ -6,6 +6,8 @@
  *   t("Make storyboard")                       → "Направи сториборд" when the workspace is Bulgarian
  *   t("{n} shots", { n: 6 })                   → placeholders in {braces}
  *   t(n === 1 ? "{n} shot" : "{n} shots", { n })  plurals: pick the English form, both get translated
+ *   t("Edit|tab")                              → "Edit": text after "|" is context, for words that
+ *                                                translate differently (the Edit tab vs an Edit button)
  */
 export type Lang = "en" | "bg";
 
@@ -21,7 +23,7 @@ export const setLang = (l: Lang) => {
 };
 
 export const t = (en: string, vars?: Record<string, string | number>) => {
-  const s = words[en] || en;
+  const s = words[en] || en.replace(/\|.*$/, "");
   return vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s;
 };
 

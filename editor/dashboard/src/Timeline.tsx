@@ -1,5 +1,5 @@
 /**
- * Timeline editor (Labs header tab “Timeline” → ?embed=1#/timeline): a big preview on top, a tall
+ * Timeline editor (Labs header tab “Edit” → ?embed=1#/timeline): a big preview on top, a tall
  * full-width timeline below, properties in a pop-over when something is selected.
  *
  * Every change is an Op from src/lab/ops.ts (the same commands Claude runs with `lab edit`), saved at once
