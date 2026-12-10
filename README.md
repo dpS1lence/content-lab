@@ -28,8 +28,6 @@ Labs goes through every video you made and every post's numbers, then writes dow
 
 Each video is compared with your own usual views, not with big creators. "3.5×" means three and a half times what your videos normally get.
 
-![What works for you, learned from your own videos](docs/screenshots/profile.jpg)
-
 ### 2. Ideas built on your winners
 
 Ask for new ideas and you get two kinds:
@@ -65,11 +63,11 @@ Connect your Instagram account and Labs reads every post's views, watch time, li
 
 ## A real example
 
-The screenshots come from a real account: a small team in Bulgaria that makes an app for dance schools and other kids' activity schools. They film on a phone, mostly at dance competitions, and have about 150 followers. Faces and people's names are blurred.
+The screenshots come from a real account: a small team in Bulgaria that makes an app for dance schools and other kids' activity schools. They film on a phone, mostly at dance competitions, and their account is small. Faces, names and numbers are blurred.
 
-- **One video took off.** They interviewed a parent at an event about how they keep up with their kids' classes, and the video opens straight on the answer: "In a Viber group." It got 21.7k views, **22.8× their usual**.
-- **Labs found the pattern.** Real people at a real event, a cold open on the answer, and the app as the reply to a problem someone just named. Short 10–16 second videos were watched 59–78% of the way through. Videos announcing an offer got 0.4× their usual.
-- **So the next ideas follow it.** The same question-at-an-event format with a new question for parents. A 15-second backstage skit with a school owner, building on a skit that got 3.5×. A customer testimonial that starts with the problem instead of a name and an introduction.
+- **One video took off.** They interviewed a parent at an event about how they keep up with their kids' classes, and the video opens straight on the answer: "In a Viber group." It became their best video by far, **many times their usual views**.
+- **Labs found the pattern.** Real people at a real event, a cold open on the answer, and the app as the reply to a problem someone just named. Short videos were watched most of the way through; longer talks weren't. Videos announcing an offer did worse than usual.
+- **So the next ideas follow it.** The same question-at-an-event format with a new question for parents. A 15-second backstage skit with a school owner, building on a skit that did well. A customer testimonial that starts with the problem instead of a name and an introduction.
 
 The AI writes in your language: here, Bulgarian.
 
