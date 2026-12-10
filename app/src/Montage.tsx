@@ -2,13 +2,15 @@
  * The Videos tab: the editor (editor/, its own server) inside Labs. Labs starts it on demand. The frame
  * stays mounted once opened, so switching tabs doesn't reload the player.
  *
- * Addresses: Labs #/video, #/video/new, #/video/<id>, #/video/<id>/edit are the editor's #/, #/new,
- * #/v/<id>, #/v/<id>/edit. Labs moves the editor by message (a new src would reload it); the editor
- * reports where it is and how many questions wait, so Labs' address and badge follow.
+ * Addresses: Labs #/video, #/video/new, #/video/results, #/video/<id>, #/video/<id>/edit are the editor's #/,
+ * #/new, #/results, #/v/<id>, #/v/<id>/edit. Labs moves the editor by message (a new src would reload it); the editor
+ * reports where it is and how many questions wait, so Labs' address and badge follow. The theme goes in the
+ * first src and then by message (also on every load of the frame, so an editor reload keeps it).
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
 import { t } from "./i18n";
+import type { Theme } from "./theme";
 
 type VL = { url: string; ok: boolean; installed: boolean };
 
@@ -18,10 +20,11 @@ export const editorHash = (labs: string) => {
   if (r0 === "edit" || r0 === "timeline") return "#/timeline"; // the editor opens the last video's timeline
   if (r0 !== "video" || !id) return "#/";
   if (id === "new") return "#/new";
+  if (id === "results") return "#/results";
   return `#/v/${id}${view === "edit" ? "/edit" : ""}`;
 };
 
-export const Montage = ({ visible, route, onRoute, onWaiting }: { visible: boolean; route: string; onRoute: (labsHash: string) => void; onWaiting: (n: number) => void }) => {
+export const Montage = ({ visible, route, theme, onRoute, onWaiting }: { visible: boolean; route: string; theme: Theme; onRoute: (labsHash: string) => void; onWaiting: (n: number) => void }) => {
   const [vl, setVl] = useState<VL | null>(null);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState("");
@@ -38,7 +41,9 @@ export const Montage = ({ visible, route, onRoute, onWaiting }: { visible: boole
   }, [visible, vl?.ok]);
 
   // The first address goes in the src; later ones by message.
-  const src = useMemo(() => (vl?.ok ? `${vl.url}/?embed=1${at.current}` : ""), [vl?.ok, vl?.url]);
+  const src = useMemo(() => (vl?.ok ? `${vl.url}/?embed=1&theme=${theme}${at.current}` : ""), [vl?.ok, vl?.url]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sendTheme = () => vl?.ok && frame.current?.contentWindow?.postMessage({ type: "labs:theme", theme }, vl.url);
+  useEffect(() => void sendTheme(), [theme]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!vl?.ok || want === at.current) return;
     at.current = want;
@@ -71,7 +76,7 @@ export const Montage = ({ visible, route, onRoute, onWaiting }: { visible: boole
     }
   };
 
-  if (vl?.ok) return <iframe ref={frame} className="montage" title={t("Videos|tab")} src={src} hidden={!visible} allow="autoplay; fullscreen; clipboard-write" />;
+  if (vl?.ok) return <iframe ref={frame} className="montage" title={t("Videos|tab")} src={src} onLoad={sendTheme} hidden={!visible} allow="autoplay; fullscreen; clipboard-write" />;
   if (!visible) return null;
   return (
     <main className="page">

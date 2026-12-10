@@ -1,8 +1,9 @@
 # Video Lab: conventions
 
-Short-form video lab (9:16) for the brand of the active workspace (see the repo's `CLAUDE.md`: brand, language and brand rules come from `LAB_WORKSPACE`). Read the workspace's `brand/PLAYBOOK.md` (or this folder's default `brand/PLAYBOOK.md`) before making creative decisions.
+Short-form video lab (vertical 9:16 by default, or horizontal 16:9) for the brand of the active workspace (see the repo's `CLAUDE.md`: brand, language and brand rules come from `LAB_WORKSPACE`). Read the workspace's `brand/PLAYBOOK.md` (or this folder's default `brand/PLAYBOOK.md`) before making creative decisions.
 
 ## Rules
+- **Format.** `project.format` is `vertical` (1080×1920, the default) or `horizontal` (1920×1080, YouTube/website), picked on ＋ New video (the brief says which). The monitor, the timeline, `lab preview`, `option-clip`/`option-still` and `lab render` all use it; never assume 1080×1920. Sizes are design units (`unit()` in `brand/tokens.ts`: 1080 px on the frame's short side), positions are frame fractions. A horizontal frame keeps the plain inset (70/90/60) instead of the phone `safeZone`; framing a vertical phone clip into it crops hard, so say so when the footage doesn't match the format.
 - **Never hard-code styling.** Colors, sizes, motion and safe zones come from `brand/tokens.ts` (colors and the brand line from the workspace's `brand/theme.json`; use `alpha(color.x, a)` for transparency, never a literal rgba); visuals come from `src/ds/` (direction "A · Glass"). Add a token or component rather than one-off styles.
 - **One renderer.** Every video is `src/templates/Short.tsx`, driven by `projects/<id>/project.json` (schema: `src/lab/schema.ts`). Don't create per-video compositions.
 - **Edits are data.** Cuts = `cut` decisions → `computeClips()` (`src/lab/edit.ts`); camera motion = auto-director (`src/lab/director.ts`); overlays = `overlays.*` on the output timeline.
@@ -56,7 +57,8 @@ The user works in **Labs** (http://localhost:4500, the repo root). It embeds thi
 **You edit the timeline with the editor's own commands**, not by hand-editing project.json: `lab edit <id> '<op json | [ops]>' --label "short, in the workspace language"`. The ops are in `src/lab/ops.ts` (`clip.trim|move|split|delete|cut|add`, `shot.set|edge|split|delete`, `overlay.set|delete`, `element.add`, `endcard.set`, `sfx.set|delete|add`, `music.set` (offsetMs, volume, align, endMs: where the music stops, `null` = to the end), `track.auto`; times in ms on the output timeline, clip in/out in source ms). Clip ops ripple: graphics, sounds, manual shots and the payoff move with their footage (`--no-ripple` to keep them in place). Each `lab edit` is one step in the history the user sees in the editor, labelled Claude, and they can undo it (`lab undo|redo|history <id>`). While building a video:
 - Narrate progress: CLI commands log automatically; add your own steps with `lab log <id> "…"` (`--kind done|warn`).
 - Ask, don't guess, on taste calls (hook visual, B-roll choice, music, approve a cut): write a decision JSON and run `lab ask <id> file.json`. Give 2–4 options with previews (`/footage/...` URLs for library/exports, remote preview URLs for search results) and set `recommended`. Then tell the user in chat that a decision is waiting.
-- Read answers + timestamped notes with `lab answers <id>`; apply them, then `lab note <id> resolve <noteId>`.
+- **Posted = done.** A video is published once it has the link to its post (`project.publish.links`): the user pastes it on the video's page, Labs matches it from Instagram, or you run `lab instagram posted <id> <url>`. Don't mark a video published any other way. `lab instagram [sync]` prints every post's numbers and which video it is; use them when judging what worked.
+- Read answers + timestamped notes with `lab answers <id>`; apply them, then `lab note <id> resolve <noteId>`. The user can also remove a question (listed under "Removed by you") or move a whole video to `projects/.trash` (its footage stays): don't ask a removed question again unless something changed.
 - After meaningful changes run `lab preview <id>` (half-res, ~15s) so the monitor shows a fresh render; the live Player updates by itself from project.json.
 
 Everything you write for the monitor is in the workspace's language (decision questions, context, option labels/details, notes, `lab log` lines; `npm run workspace` shows it): the user reads it inside Labs, whose UI is in that language.
@@ -65,7 +67,7 @@ Decision JSON: `{ "id": "hook", "question": "…", "context": "…", "recommende
 
 ## Commands (from the repo root)
 - `npm run labs`: Labs (planning :4500 + this editor :4400). `npm run editor`: only the monitor at http://localhost:4400
-- `npm run edit -- preview|log|ask|answers|note|timeline` (monitor protocol) · `edit|undo|redo|history` (timeline editor commands)
+- `npm run edit -- preview|log|ask|answers|note|timeline` (monitor protocol) · `instagram` (results, posted links) · `edit|undo|redo|history` (timeline editor commands)
 - `npm run edit -- new|start|ingest|prep|autocut|script|check|render|status|list`
 - `npm run edit -- kit` · `asset search|add|emoji|import|list`
 - `npm run edit -- analyze|voice|beats|match|mic` (editing engine: energy + faces, voice, music beats, color match, external mic) · `review|scout|hooks|index` (Gemini) · `element` (Higgsfield)

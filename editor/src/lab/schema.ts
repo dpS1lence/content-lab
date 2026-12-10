@@ -7,7 +7,9 @@ import { lang, t } from "../../brand/i18n";
 
 export const STATUSES = ["idea", "script", "filmed", "editing", "review", "ready", "published"] as const;
 export const TEMPLATES = ["TalkingHeadShort", "FeatureDemoShort", "TestimonialShort"] as const;
-export const FORMATS = ["vertical", "site", "square"] as const;
+export const FORMATS = ["vertical", "site", "square", "horizontal"] as const;
+/** The frame a video is made in (picked on ＋ New video); renders, the preview and the timeline follow it. */
+export const FRAMES = ["vertical", "horizontal"] as const;
 
 export const Word = z.object({
   text: z.string(),
@@ -465,6 +467,7 @@ export const Project = z.object({
       drop: z.boolean().default(true),
     })
     .default({ auto: true, gain: 1, sfx: [], kit: {}, drop: true }),
+  format: z.enum(FRAMES).default("vertical"),
   outputs: z.array(z.enum(FORMATS)).default(["vertical"]),
   publish: z
     .object({

@@ -144,6 +144,7 @@ export const formats = {
   vertical: { width: 1080, height: 1920 }, // Reels / TikTok / Shorts
   site: { width: 1070, height: 1424 }, // website video slots (3:4)
   square: { width: 1080, height: 1080 },
+  horizontal: { width: 1920, height: 1080 }, // YouTube, websites (16:9)
 } as const;
 
 /**
@@ -168,7 +169,8 @@ export const brand = theme.brand;
 /** "The old way" app icons for the explainer (paths under public/). */
 export const logos = theme.logos;
 
-export const scaleFor = (width: number) => width / 1080;
+/** Design unit: sizes are authored for a 1080-px short side, so captions and graphics keep their size in any frame. */
+export const unit = (width: number, height: number) => Math.min(width, height) / 1080;
 
 /** House caption style (picked by the user; a project can override it). */
 export const captionStyle = theme.captionStyle as "pill" | "pop" | "box";

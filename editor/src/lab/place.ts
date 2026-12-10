@@ -4,6 +4,7 @@
  * stickers, callouts). Prefers the side away from the face, then high in the frame.
  */
 import { element, safeZone, type, zones } from "../../brand/tokens";
+import { unit } from "../../brand/tokens";
 
 export type Box = { x: number; y: number; w: number; h: number; soft?: boolean };
 
@@ -40,7 +41,7 @@ export const autoPlace = (px: { w: number; h: number } | number, W: number, H: n
 const placeAt = (px: { w: number; h: number } | number, k: number, W: number, H: number, face?: Box, avoid: Box[] = []) => {
   const raw = typeof px === "number" ? { w: px, h: px } : px;
   const size = { w: raw.w * k, h: raw.h * k };
-  const s = W / 1080;
+  const s = unit(W, H);
   const vertical = H / W > 1.6;
   const ins = vertical ? safeZone : { top: 70, bottom: 90, left: 60, right: 60 };
   const ew = Math.min((size.w * s) / W, 1 - ((ins.left + ins.right) * s) / W);
@@ -73,7 +74,7 @@ const placeAt = (px: { w: number; h: number } | number, k: number, W: number, H:
 
 /** Boxes (frame fractions) of the other overlays on screen during [fromMs, toMs): what an element must not cover. */
 export const overlayBoxes = (o: import("./schema").Overlays, fromMs: number, toMs: number, W: number, H: number, hookOn: boolean): Box[] => {
-  const s = W / 1080;
+  const s = unit(W, H);
   const vertical = H / W > 1.6;
   const ins = vertical ? safeZone : { top: 70, bottom: 90, left: 60, right: 60 };
   const live = (x: { atMs: number; durationMs: number }) => x.atMs < toMs && x.atMs + x.durationMs > fromMs;

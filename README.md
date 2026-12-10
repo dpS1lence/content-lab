@@ -38,8 +38,10 @@ Two tabs. **Ideas** is optional: use it when you want help finding or planning a
 - **Plans:** describe a messy idea → **Make storyboard**. Frames appear as stick figures right away, then AI sketches replace them one by one. Click a frame to edit the shot, ↻ redraws it. "Change something…" re-plans with your note and keeps the sketches that didn't change. **Shoot day** has the filming order and checklists, **Script** is the table to read from, **Results** is where you type the numbers after posting.
 
 **Videos**
-- All your videos, newest first, with what each is waiting on. **＋ New video**: title, what it's about, drop the footage. Then tell Claude "Work on video project &lt;id&gt;". A plan's **Send to editing** creates a video with the plan as its brief.
+- All your videos as posters, filtered by All · Waiting for you · In progress · Posted. **＋ New video**: title, what it's about, drop the footage. Then tell Claude "Work on video project &lt;id&gt;". A plan's **Send to editing** creates a video with the plan as its brief.
 - Open a video and switch between **Preview** (the monitor: watch the live preview, answer Claude's questions about music, B-roll and endings as renders of your real video, leave timestamped notes) and **Edit** (the timeline: rearrange clips, camera shots, graphics, sounds and music yourself, then press **Hand to Claude**; Claude respects what you touched).
+- **Posted:** a video counts as done once it has the link to its post: paste it on the video's page (Instagram, TikTok, YouTube…), or let Labs match it.
+- **Results:** connect a Business or Creator Instagram account (the page walks you through getting a token from Meta; it's kept in the workspace's `.env`). Labs reads every post's views, watch time, likes, comments, shares and saves every 6 hours, links each post to its video, shows the numbers on the posters and video pages, and feeds them to the idea engine. It only reads: it never posts.
 - A badge on the tab counts the questions Claude is waiting on.
 
 ## Workspaces

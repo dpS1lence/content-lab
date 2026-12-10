@@ -59,5 +59,7 @@ export const Review = z.object({
   activity: z.array(Activity).default([]),
   decisions: z.array(Decision).default([]),
   notes: z.array(Note).default([]),
+  /** Questions the user removed in the monitor (`lab answers` lists them, so Claude doesn't ask the same again unasked). */
+  removed: z.array(z.object({ id: z.string(), question: z.string(), at: z.string() })).default([]),
 });
 export type Review = z.infer<typeof Review>;

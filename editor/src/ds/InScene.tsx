@@ -12,6 +12,7 @@
  */
 import { Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { color, font } from "../../brand/tokens";
+import { unit } from "../../brand/tokens";
 
 const FINISH = {
   brand: { face: `linear-gradient(180deg, #ffffff 0%, ${color.lilac} 30%, ${color.primaryLight} 55%, ${color.primary} 75%, ${color.indigo} 100%)`, side: color.deep, glow: color.primaryLight },
@@ -35,7 +36,7 @@ export const TextInScene: React.FC<{
 }> = ({ text, x, y, size = 420, finish = "brand", anim = "rise", sub, strikeAt }) => {
   const frame = useCurrentFrame();
   const { fps, width, height, durationInFrames: D } = useVideoConfig();
-  const s = width / 1080;
+  const s = unit(width, height);
   const fs = size * s;
   const F = FINISH[finish];
   const inP = spring({ frame, fps, config: anim === "slam" ? { damping: 12, stiffness: 320, mass: 0.6 } : { damping: 15, stiffness: 210, mass: 0.7 } });
@@ -163,7 +164,7 @@ export const FlagInScene: React.FC<{
 }> = ({ flag, x, y, size = 300, fromY, tilt = -6 }) => {
   const frame = useCurrentFrame();
   const { fps, width, height, durationInFrames: D } = useVideoConfig();
-  const s = width / 1080;
+  const s = unit(width, height);
   const w = size * s;
   const up = spring({ frame, fps, config: { damping: 11, stiffness: 150, mass: 0.8 } });
   const down = interpolate(frame, [D - 7, D - 1], [0, 1], { ...clamp, easing: Easing.in(Easing.cubic) });

@@ -7,7 +7,7 @@
  */
 import { StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { api, subscribe, type LogLine, type Status } from "./api";
+import { api, subscribe, type Status } from "./api";
 import { lang, setLang, t, type Lang } from "./i18n";
 import { Lab } from "./lab";
 import { IdeasPage } from "./Ideas";
@@ -15,6 +15,7 @@ import { InspoPage } from "./Inspiration";
 import { Montage } from "./Montage";
 import { PlanList } from "./PlanList";
 import { PlanView } from "./PlanView";
+import { applyTheme, savedTheme, type Theme } from "./theme";
 
 /** БГ / EN: the workspace's language, for the app and for everything the AI writes. Switching restarts the servers. */
 const LangSwitch = () => {
@@ -38,7 +39,7 @@ const LangSwitch = () => {
     }
   };
   return (
-    <div className="lang" role="group" aria-label={t("Language")} title={t("Language of the app and of everything the AI writes")}>
+    <div className="seg lang" role="group" aria-label={t("Language")} title={t("Language of the app and of everything the AI writes")}>
       {(["bg", "en"] as const).map((l) => (
         <button key={l} className={l === lang ? "on" : ""} disabled={!!busy} onClick={() => pick(l)}>
           {busy === l ? "…" : l === "bg" ? "БГ" : "EN"}
@@ -48,12 +49,40 @@ const LangSwitch = () => {
   );
 };
 
+const Sun = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="4.5" />
+    <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+  </svg>
+);
+const Moon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden="true">
+    <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z" />
+  </svg>
+);
+
+/** Light / dark, next to БГ / EN: the whole app, the editor included. */
+/** One button: shows the theme it switches to. */
+const ThemeSwitch = ({ theme, onTheme }: { theme: Theme; onTheme: (t: Theme) => void }) => {
+  const next = theme === "dark" ? "light" : "dark";
+  const label = next === "dark" ? t("Dark theme") : t("Light theme");
+  return (
+    <button className="iconbtn" onClick={() => onTheme(next)} title={label} aria-label={label}>
+      {next === "dark" ? <Moon /> : <Sun />}
+    </button>
+  );
+};
+
 const App = () => {
   const [route, setRoute] = useState(location.hash || "#/");
+  const [theme, setTheme] = useState<Theme>(savedTheme);
+  const onTheme = useCallback((th: Theme) => {
+    applyTheme(th);
+    setTheme(th);
+  }, []);
   const [rev, setRev] = useState(0);
   const [live, setLive] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
-  const [last, setLast] = useState<LogLine | null>(null);
   const [offline, setOffline] = useState(false); // only after 3 s without a connection, so page loads don't flash a warning
   useEffect(() => {
     if (live) return setOffline(false);
@@ -67,9 +96,6 @@ const App = () => {
     return () => removeEventListener("hashchange", on);
   }, []);
   useEffect(() => subscribe(() => setRev((n) => n + 1), setLive), []);
-  useEffect(() => {
-    void api.activity().then((xs) => setLast(xs[0] ?? null));
-  }, [rev]);
   const loadStatus = useCallback(() => void api.status().then(setStatus).catch(() => {}), []);
   useEffect(() => {
     loadStatus();
@@ -108,9 +134,10 @@ const App = () => {
     <Lab.Provider value={{ rev, status, go }}>
       <header>
         <a className="brand" href="#/">
-          <img className="full" src="/brand/logo-full.png" alt="labs" />
+          <img className="full only-light" src="/brand/logo-full.png" alt="labs" />
+          <img className="full only-dark" src="/brand/logo-full-dark.png" alt="labs" />
         </a>
-        <nav>
+        <nav className="seg">
           <a className={isVideo ? "" : "on"} href={isVideo ? lastIdea : "#/ideas"}>{t("Ideas|tab")}</a>
           <a className={isVideo ? "on" : ""} href={isVideo ? "#/video" : lastVideo}>
             {t("Videos|tab")}
@@ -118,23 +145,25 @@ const App = () => {
           </a>
         </nav>
         <div className="grow" />
-        {last && Date.now() - new Date(last.at).getTime() < 120_000 ? <span className={`ticker ${last.kind ?? ""}`}>{last.text}</span> : null}
-        {/* Status only speaks up when something is wrong. */}
-        {status && !status.llm.ok ? <span className="engine bad" title={status.llm.hint}>{t("no model")}</span> : null}
         {offline ? <span className="engine bad" title={t("Lost connection to the server; reconnecting…")}>{t("offline")}</span> : null}
+        <ThemeSwitch theme={theme} onTheme={onTheme} />
         <LangSwitch />
       </header>
-      {isVideo ? null : (
+      {isVideo ? null : page === "plan" && id ? (
+        <PlanView id={decodeURIComponent(id)} />
+      ) : (
         <>
-          <nav className="subnav" aria-label={t("Ideas|tab")}>
-            <a className={sub === "inspiration" ? "on" : ""} href="#/inspiration">{t("Inspiration")}</a>
-            <a className={sub === "ideas" ? "on" : ""} href="#/ideas">{t("Ideas")}</a>
-            <a className={sub === "plans" ? "on" : ""} href="#/">{t("Plans")}</a>
-          </nav>
-          {sub === "ideas" ? <IdeasPage /> : sub === "inspiration" ? <InspoPage /> : page === "plan" && id ? <PlanView id={decodeURIComponent(id)} /> : <PlanList />}
+          <div className="pagebar">
+            <nav className="seg" aria-label={t("Ideas|tab")}>
+              <a className={sub === "inspiration" ? "on" : ""} href="#/inspiration">{t("Inspiration")}</a>
+              <a className={sub === "ideas" ? "on" : ""} href="#/ideas">{t("Ideas")}</a>
+              <a className={sub === "plans" ? "on" : ""} href="#/">{t("Plans")}</a>
+            </nav>
+          </div>
+          {sub === "ideas" ? <IdeasPage /> : sub === "inspiration" ? <InspoPage /> : <PlanList />}
         </>
       )}
-      {videoOpened ? <Montage visible={isVideo} route={isVideo ? route : lastVideo} onRoute={onVideoRoute} onWaiting={setWaiting} /> : null}
+      {videoOpened ? <Montage visible={isVideo} route={isVideo ? route : lastVideo} theme={theme} onRoute={onVideoRoute} onWaiting={setWaiting} /> : null}
     </Lab.Provider>
   );
 };

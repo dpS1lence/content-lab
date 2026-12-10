@@ -2,6 +2,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Review, type Activity, type Decision, type Note } from "../../src/lab/review";
+import { t } from "../../../shared/i18n.ts";
 import { projectDir } from "./store";
 
 const file = (id: string) => path.join(projectDir(id), "review.json");
@@ -55,6 +56,17 @@ export const answer = (id: string, decisionId: string, optionId: string, note?: 
     d.answeredAt = new Date().toISOString();
     const label = d.options.find((o) => o.id === optionId)!.label;
     r.activity.push({ at: d.answeredAt, text: `You picked “${label}” for: ${d.question}`, kind: "done" });
+  });
+
+/** The user removed a question in the monitor (asked or answered). `lab answers` lists it under "Removed by you"; the activity log keeps a line. */
+export const removeDecision = (id: string, decisionId: string) =>
+  update(id, (r) => {
+    const d = r.decisions.find((x) => x.id === decisionId);
+    if (!d) throw new Error(`No decision ${decisionId}`);
+    r.decisions = r.decisions.filter((x) => x.id !== decisionId);
+    const at = new Date().toISOString();
+    r.removed = [...r.removed.filter((x) => x.id !== decisionId), { id: d.id, question: d.question, at }].slice(-50);
+    r.activity.push({ at, text: t("You removed the question: {q}", { q: d.question }), kind: "warn" });
   });
 
 export const addNote = (id: string, atMs: number, text: string, author: Note["author"] = "you") =>

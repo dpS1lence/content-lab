@@ -9,6 +9,7 @@
 import { Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { color, font } from "../../brand/tokens";
 import { LogoMark } from "./Logo";
+import { unit } from "../../brand/tokens";
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
@@ -21,7 +22,7 @@ export const QuestionSticker: React.FC<{
 }> = ({ question, y = 0.47, label }) => {
   const frame = useCurrentFrame();
   const { fps, width, height, durationInFrames: D } = useVideoConfig();
-  const s = width / 1080;
+  const s = unit(width, height);
   const inP = spring({ frame, fps, config: { damping: 13, stiffness: 230, mass: 0.7 } });
   const outP = interpolate(frame, [D - 7, D - 1], [0, 1], { ...clamp, easing: Easing.in(Easing.quad) });
   const scale = (0.55 + 0.45 * inP) * (1 - outP * 0.15);
@@ -87,7 +88,7 @@ export const QuestionSticker: React.FC<{
 export const PlainText: React.FC<{ text: string; y?: number; size?: number }> = ({ text, y = 0.19, size = 54 }) => {
   const frame = useCurrentFrame();
   const { width, height, durationInFrames: D } = useVideoConfig();
-  const s = width / 1080;
+  const s = unit(width, height);
   const opacity = interpolate(frame, [0, 4], [0, 1], clamp) * interpolate(frame, [D - 5, D - 1], [1, 0], clamp);
   return (
     <div

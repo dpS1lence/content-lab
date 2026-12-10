@@ -19,6 +19,7 @@ The workspace sets the language (`en` or `bg`) of the UI and of everything the A
 - `plans/<id>/plan.json`: one video plan (schema `src/types.ts` → `Plan`). Sketches in `plans/<id>/frames/`.
 - `inspiration/<id>/item.json`: saved TikTok/IG/YouTube refs with a breakdown. Media next to it.
 - `memory/ideas.json` (generated ideas + votes), `memory/learnings.md` (what the engine has learned; read before every idea batch).
+- `memory/instagram.json`: Instagram results (Videos → Results; `shared/instagram.ts`): the account, every post's numbers with a history, and which video each post is. Read-only on Instagram's side; the token is `INSTAGRAM_TOKEN` in the workspace's `.env`. The idea engine's "performance" memory uses these numbers, including Reels not made in Labs.
 - `projects/<id>/`: editor projects (see `editor/CLAUDE.md`). Footage, work files and exports live in the workspace's footage folder.
 - Never delete: the app moves things to `plans/.trash` / `inspiration/.trash`.
 

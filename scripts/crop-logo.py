@@ -58,8 +58,17 @@ sq = Image.new("RGBA", (side, side), (0, 0, 0, 0))
 sq.paste(mascot, ((side - mascot.width) // 2, (side - mascot.height) // 2))
 sq.resize((512, 512), Image.LANCZOS).save(f"{out}/logo-mark.png")
 sq.resize((64, 64), Image.LANCZOS).save(f"{out}/favicon.png")
+# Dark theme: the same logo with light lettering (the mascot keeps its colors).
+dark = canvas.copy(); dp = dark.load()
+text_from = lx - 4 - bbox[0] + pad
+for y in range(dark.height):
+    for x in range(max(0, text_from), dark.width):
+        r, g, b, al = dp[x, y]
+        if al and max(r, g, b) < 120 and abs(b - r) < 25:
+            dp[x, y] = (230, 232, 238, al)
+dark.save(f"{out}/logo-full-dark.png")
 # Previews on dark + light to check the edges.
-for name in ("logo-full", "logo-mark"):
+for name in ("logo-full", "logo-full-dark", "logo-mark"):
     img = Image.open(f"{out}/{name}.png")
     prev = Image.new("RGBA", (img.width * 2 + 30, img.height + 20), (255, 255, 255, 255))
     ImageDraw.Draw(prev).rectangle([img.width + 20, 0, prev.width, prev.height], fill=(15, 23, 42, 255))

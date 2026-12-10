@@ -40,7 +40,8 @@ export const slugify = (s: string) =>
 
 export const listProjects = async (): Promise<Project[]> => {
   if (!(await exists(PROJECTS))) return [];
-  const ids = (await fs.readdir(PROJECTS, { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name);
+  // Folders starting with "." (.trash) aren't videos.
+  const ids = (await fs.readdir(PROJECTS, { withFileTypes: true })).filter((d) => d.isDirectory() && !d.name.startsWith(".")).map((d) => d.name);
   const out: Project[] = [];
   for (const id of ids) {
     try {
@@ -50,6 +51,17 @@ export const listProjects = async (): Promise<Project[]> => {
     }
   }
   return out.sort((a, b) => b.updated.localeCompare(a.updated));
+};
+
+/**
+ * Delete a video from the list: never really deleted, its project folder (edit, history, questions, notes) moves
+ * to projects/.trash/<id>-<time>. The footage folder (raw clips, renders) stays where it is.
+ */
+export const trashProject = async (id: string) => {
+  const dest = path.join(PROJECTS, ".trash", `${id}-${Date.now()}`);
+  await fs.mkdir(path.dirname(dest), { recursive: true });
+  await fs.rename(projectDir(id), dest);
+  return dest;
 };
 
 export const loadProject = async (id: string): Promise<Project> =>

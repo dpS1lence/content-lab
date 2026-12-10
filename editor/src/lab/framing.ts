@@ -4,6 +4,7 @@ import { cleanScale, coverFocus, coverMap } from "./analysis";
 import type { Shot } from "./director";
 import { autoPlace, elementBoxPx, overlayBoxes, type Box } from "./place";
 import type { Footage, Project } from "./schema";
+import { unit } from "../../brand/tokens";
 
 /**
  * Face-aware framing for a shot: keep the tracked face in the cover crop (object-position), zoom around it,
@@ -78,7 +79,7 @@ export const placeElements = (project: Project, shots: Shot[], W: number, H: num
       ...o.elements
         .slice(0, i)
         .filter((x) => x.atMs + x.durationMs > e.atMs && x.x !== undefined && x.y !== undefined)
-        .map((x) => ({ x: x.x! - x.size / 1080 / 2, y: x.y! - ((x.size / 1080) * (W / H)) / 2, w: x.size / 1080, h: (x.size / 1080) * (W / H) })),
+        .map((x) => { const w = (x.size * unit(W, H)) / W, h = (x.size * unit(W, H)) / H; return { x: x.x! - w / 2, y: x.y! - h / 2, w, h }; }),
     ];
     return autoPlace(elementBoxPx(e.size, e.card), W, H, faceBoxDuring(shots, project, W, H, e.atMs, e.atMs + e.durationMs), others);
   });

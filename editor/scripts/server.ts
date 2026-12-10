@@ -10,6 +10,7 @@ import path from "node:path";
 import { createServer as createVite } from "vite";
 import { t } from "../../shared/i18n.ts";
 import { analyze } from "../src/lab/retention";
+import { totalDurationMs } from "../src/lab/timeline";
 import { referencedAssets } from "../src/lab/sound";
 import { loadAnalysis } from "./lib/analyze";
 import { assetsFor, loadLibrary } from "./lib/library";
@@ -17,7 +18,7 @@ import { createHandoff, ensureBase, loadHandoff } from "./lib/handoff";
 import { speedClip } from "./lib/speed";
 import { commitEdit, loadHistory, redoEdit, undoEdit } from "./lib/history";
 import { assetPeaks, filmstrips } from "./lib/strips";
-import { addNote, answer, loadReview, log, setNoteResolved } from "./lib/review";
+import { addNote, answer, loadReview, log, removeDecision, setNoteResolved } from "./lib/review";
 import {
   FOOTAGE_ROOT,
   REPO,
@@ -28,6 +29,7 @@ import {
   listExports,
   listInbox,
   listProjects,
+  trashProject,
   loadProject,
   loadTranscripts,
   projectDir,
@@ -36,6 +38,8 @@ import {
   writeBrief,
 } from "./lib/store";
 import { Project } from "../src/lab/schema";
+import { checkIgToken, clearIgToken, igConnected, loadIg, postFor, setIgToken, watchPct } from "../../shared/instagram.ts";
+import { addPostLink, candidates, removePostLink, setLink, startIgSchedule, syncAndLink } from "./lib/instagram";
 import { pipeline } from "node:stream/promises";
 
 const PORT = Number(process.env.PORT ?? 4400);
@@ -67,6 +71,48 @@ const api = async (req: IncomingMessage, res: ServerResponse, url: URL) => {
     const peaks = await assetPeaks(id);
     return peaks ? json(res, 200, peaks) : json(res, 404, { error: "not found" });
   }
+  if (r0 === "instagram") {
+    // Results: the connected account's posts and numbers (shared/instagram.ts), linked to the videos.
+    if (!id && m === "GET") {
+      const d = loadIg();
+      const videos = (await candidates()).map(({ id: vid, title }) => ({ id: vid, title }));
+      return json(res, 200, { connected: igConnected(), ...d, videos });
+    }
+    if (id === "sync" && m === "POST") {
+      try {
+        await syncAndLink();
+      } catch (e) {
+        return json(res, 400, { error: (e as Error).message });
+      }
+      return json(res, 200, { ok: true });
+    }
+    if (id === "token" && m === "POST") {
+      const token = String((await readBody(req)).token ?? "").trim();
+      if (token.length < 20) return json(res, 400, { error: t("That doesn't look like an access token.") });
+      try {
+        await checkIgToken(token); // a token Instagram refuses never reaches the .env
+      } catch (e) {
+        return json(res, 400, { error: (e as Error).message });
+      }
+      setIgToken(token);
+      try {
+        await syncAndLink();
+      } catch (e) {
+        return json(res, 200, { ok: true, warning: (e as Error).message });
+      }
+      return json(res, 200, { ok: true });
+    }
+    if (id === "token" && m === "DELETE") {
+      clearIgToken();
+      return json(res, 200, { ok: true });
+    }
+    if (id === "link" && m === "POST") {
+      const b = await readBody(req);
+      await setLink(String(b.post), b.video === undefined ? undefined : b.video ? String(b.video) : null);
+      return json(res, 200, { ok: true });
+    }
+    return json(res, 404, { error: "not found" });
+  }
   if (r0 !== "projects") return json(res, 404, { error: "not found" });
 
   if (!id && m === "POST") {
@@ -76,17 +122,21 @@ const api = async (req: IncomingMessage, res: ServerResponse, url: URL) => {
     if (!title) return json(res, 400, { error: "Title is required" });
     const funnel = ["tofu", "mofu", "bofu"].includes(b.funnel) ? b.funnel : undefined;
     const language = b.language === "en" ? "en" : "bg";
+    const format = b.format === "horizontal" ? "horizontal" : "vertical";
     const p = await createProject(title, {
       language,
+      format,
+      outputs: [format],
       ...(funnel ? { strategy: { funnel, framework: "freeform", script: [] } } : {}),
     } as Partial<Project>);
-    await writeBrief(p.id, `# ${title}\n\n${String(b.prompt ?? "").trim() || "(no prompt yet)"}\n${funnel ? `\nFunnel: ${funnel.toUpperCase()}` : "\nFunnel: let Claude decide"}\nLanguage: ${language === "en" ? "English" : "Bulgarian"}\n`);
+    await writeBrief(p.id, `# ${title}\n\n${String(b.prompt ?? "").trim() || "(no prompt yet)"}\n${funnel ? `\nFunnel: ${funnel.toUpperCase()}` : "\nFunnel: let Claude decide"}\nLanguage: ${language === "en" ? "English" : "Bulgarian"}\nFormat: ${format === "horizontal" ? "horizontal 16:9 (1920×1080)" : "vertical 9:16 (1080×1920)"}\n`);
     await log(p.id, `New video created from the monitor: “${title}”. Waiting for Claude in a new chat.`, "done");
     return json(res, 201, p);
   }
 
   if (!id) {
     const all = await listProjects();
+    const ig = loadIg();
     // For the video list: how many questions wait for the user, and when Claude last did something.
     const summaries = await Promise.all(
       all.map(async (p) => {
@@ -97,9 +147,15 @@ const api = async (req: IncomingMessage, res: ServerResponse, url: URL) => {
           status: p.status,
           updated: p.updated,
           funnel: p.strategy.funnel,
+          format: p.format,
+          durationMs: p.footage.length ? Math.round(totalDurationMs(p)) : 0,
           poster: posterFor(p.id, p.footage[0]?.id),
           waiting: r.decisions.filter((x) => !x.answer).length,
           lastActivity: r.activity.at(-1)?.at ?? null,
+          ig: (() => {
+            const post = postFor(ig, p.id);
+            return post ? { views: post.numbers.views ?? null, watchPct: watchPct(post) ?? null, url: post.permalink } : null;
+          })(),
         };
       }),
     );
@@ -126,6 +182,12 @@ const api = async (req: IncomingMessage, res: ServerResponse, url: URL) => {
       handoff: (await loadHandoff(id)) ?? null,
       history: await loadHistory(id),
     });
+  }
+
+  if (!r2 && m === "DELETE") {
+    if (id.startsWith(".")) return json(res, 404, { error: t("Not found") });
+    await loadProject(id); // 404s unknown projects
+    return json(res, 200, { trashed: await trashProject(id) });
   }
 
   if (!r2 && m === "PUT") {
@@ -174,6 +236,20 @@ const api = async (req: IncomingMessage, res: ServerResponse, url: URL) => {
     return json(res, 201, { name: path.basename(dest) });
   }
 
+  // Posted: you paste the post's link (marks the video done), or take it away.
+  if (r2 === "links" && m === "POST") {
+    try {
+      await addPostLink(id, String((await readBody(req)).url ?? ""));
+    } catch (e) {
+      return json(res, 400, { error: (e as Error).message });
+    }
+    return json(res, 200, { ok: true });
+  }
+  if (r2 === "links" && r3 && m === "DELETE") {
+    await removePostLink(id, r3);
+    return json(res, 200, { ok: true });
+  }
+  if (r2 === "decisions" && r3 && m === "DELETE") return json(res, 200, await removeDecision(id, r3));
   if (r2 === "decisions" && r3 && m === "POST") {
     const b = await readBody(req);
     return json(res, 200, await answer(id, r3, b.answer, b.note));
@@ -225,6 +301,7 @@ const main = async () => {
     console.log(`Video Lab monitor → http://localhost:${PORT}`);
     console.log(`Footage root: ${FOOTAGE_ROOT}`);
   });
+  startIgSchedule();
 };
 
 void main();

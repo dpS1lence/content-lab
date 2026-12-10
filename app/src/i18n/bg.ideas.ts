@@ -116,5 +116,8 @@ const bg: Record<string, string> = {
   "Language": "Език",
   "Language of the app and of everything the AI writes": "Език на приложението и на всичко, което пише AI",
   "Labs didn’t come back in the new language. Restart it with {cmd}.": "Labs не се върна на новия език. Рестартирай го с {cmd}.",
+  
+  "Light theme": "Светла тема",
+  "Dark theme": "Тъмна тема",
 };
 export default bg;

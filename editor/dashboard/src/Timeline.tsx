@@ -17,6 +17,7 @@ import { elementBoxPx } from "../../src/lab/place";
 import type { Project } from "../../src/lab/schema";
 import { bodyDurationMs, outputWords, toSegments, totalDurationMs } from "../../src/lab/timeline";
 import { FPS, Short } from "../../src/templates/Short";
+import { formats, unit } from "../../brand/tokens";
 import type { HistoryView } from "../../scripts/lib/history";
 import type { Filmstrip as Strip } from "../../scripts/lib/strips";
 import { api, type Detail } from "./api";
@@ -38,6 +39,52 @@ export const TimelineView: React.FC<{ d: Detail; title?: React.ReactNode }> = ({
   const [saving, setSaving] = useState<"" | "saving" | "saved" | "error">("");
   const [err, setErr] = useState("");
   const [menu, setMenu] = useState<"" | "add" | "history" | "handoff">("");
+  // The line under the video: drag it to give the video more or less room. The tracks keep their height, so a
+  // bigger video makes the whole panel taller and the page scrolls (remembered; double-click resets).
+  // `chrome`: what sits above and below the video on screen (page bar, panel top bar, toolbar): the video may
+  // grow only until it and the toolbar fill the screen, never past it.
+  type Split = { stage: number; tracks: number; chrome?: number };
+  const [room, setRoom] = useState<Split | null>(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem("labs.edSplit") ?? "null") as Split | null;
+      return v && v.stage > 0 && v.tracks > 0 ? v : null;
+    } catch {
+      return null;
+    }
+  });
+  const [splitting, setSplitting] = useState(false);
+  const dragSplit = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const stageEl = e.currentTarget.parentElement!;
+    const main = stageEl.closest("main")!;
+    // The tracks' height as you had it: measured the first time, kept after that.
+    const tracks = room?.tracks ?? Math.max(260, Math.round((main.querySelector(".ed-tl") as HTMLElement).getBoundingClientRect().height));
+    const chrome = Math.round(main.getBoundingClientRect().top + scrollY + (main.querySelector(".ed-top") as HTMLElement).offsetHeight + (main.querySelector(".ed-bar") as HTMLElement).offsetHeight + 8);
+    const max = Math.max(140, innerHeight - chrome);
+    const y0 = e.clientY + scrollY;
+    const h0 = stageEl.getBoundingClientRect().height;
+    let next: Split = { stage: Math.round(Math.min(max, h0)), tracks, chrome };
+    setSplitting(true);
+    const mv = (ev: PointerEvent) => {
+      next = { stage: Math.round(Math.min(max, Math.max(140, h0 + ev.clientY + scrollY - y0))), tracks, chrome };
+      setRoom(next);
+    };
+    const up = () => {
+      removeEventListener("pointermove", mv);
+      removeEventListener("pointerup", up);
+      setSplitting(false);
+      localStorage.setItem("labs.edSplit", JSON.stringify(next));
+    };
+    addEventListener("pointermove", mv);
+    addEventListener("pointerup", up);
+  };
+  const resetSplit = () => {
+    setRoom(null);
+    localStorage.removeItem("labs.edSplit");
+    localStorage.removeItem("labs.edStage");
+    scrollTo(0, 0);
+  };
   const [library, setLibrary] = useState<Asset[]>([]);
   const [strips, setStrips] = useState<Record<string, Strip>>({});
   const [peaks, setPeaks] = useState<{ id: string; hopMs: number; db: number[] } | null>(null);
@@ -498,7 +545,7 @@ export const TimelineView: React.FC<{ d: Detail; title?: React.ReactNode }> = ({
 
   // ---------- derived for rendering ----------
   const inputProps = useMemo(
-    () => ({ project: draft, transcripts: d.transcripts, assets, analysis: d.analysis ?? {}, format: "vertical" as const }),
+    () => ({ project: draft, transcripts: d.transcripts, assets, analysis: d.analysis ?? {}, format: draft.format }),
     [draft, d.transcripts, assets, d.analysis],
   );
   const duration = Math.max(1, Math.round((total / 1000) * FPS));
@@ -527,7 +574,8 @@ export const TimelineView: React.FC<{ d: Detail; title?: React.ReactNode }> = ({
     for (let t = 0; t < end; t += 50) out.push(peaks.db[Math.floor(((eng.musicOffset + t) % dur) / peaks.hopMs)] ?? -60);
     return out;
   }, [peaks, musicId, eng.track, eng.musicOffset, total, draft.music?.endMs]);
-  const places = useMemo(() => placeElements(draft, eng.shots, 1080, 1920, Boolean(draft.overlays.hook)), [draft, eng.shots]);
+  const dims = formats[draft.format];
+  const places = useMemo(() => placeElements(draft, eng.shots, dims.width, dims.height, Boolean(draft.overlays.hook)), [draft, eng.shots, dims]);
   const sfxAssets = useMemo(() => library.filter((a) => a.type === "sfx"), [library]);
   const elementAssets = useMemo(() => library.filter((a) => a.type === "sticker" || a.type === "overlay"), [library]);
   const locked: Record<TrackName, boolean> = { clips: Boolean(draft.cut.manual), camera: Boolean(draft.director.manual?.length), sounds: !draft.sound.auto, music: Boolean(draft.music) && draft.music?.align !== "payoff" };
@@ -565,7 +613,7 @@ export const TimelineView: React.FC<{ d: Detail; title?: React.ReactNode }> = ({
   };
 
   // Elements on the video: drag to place, corner to resize.
-  const k = stage.w / 1080;
+  const k = (stage.w / dims.width) * unit(dims.width, dims.height);
   const onVideo = draft.overlays.elements
     .map((el, i) => ({ el, i, at: places[i] }))
     .filter(({ el, at }) => at && playMs >= el.atMs && playMs < el.atMs + el.durationMs);
@@ -583,7 +631,7 @@ export const TimelineView: React.FC<{ d: Detail; title?: React.ReactNode }> = ({
   };
 
   return (
-    <main className="ed">
+    <main className={`ed ${room ? "grown" : ""} ${splitting ? "splitting" : ""}`} style={room ? { gridTemplateRows: `auto min(${room.stage}px, max(140px, 100vh - ${room.chrome ?? 180}px)) auto minmax(${room.tracks}px, 1fr)` } : undefined}>
       {/* Top bar */}
       <div className="ed-top">
         <div className="ed-title">{title ?? <h1>{draft.title}</h1>}</div>
@@ -605,8 +653,9 @@ export const TimelineView: React.FC<{ d: Detail; title?: React.ReactNode }> = ({
 
       {/* Preview */}
       <div className="ed-stage" onPointerDown={() => setSel(null)}>
+        <div className={`ed-split ${splitting ? "on" : ""}`} role="separator" aria-orientation="horizontal" title={t("Drag to make the video bigger or smaller · double-click to reset")} onPointerDown={dragSplit} onDoubleClick={resetSplit} />
         <div className="ed-screen" ref={screen} onClick={toggle}>
-          <Player ref={player} component={Short} inputProps={inputProps} durationInFrames={duration} fps={FPS} compositionWidth={1080} compositionHeight={1920} style={{ width: "100%", height: "100%" }} controls={false} spaceKeyToPlayOrPause={false} acknowledgeRemotionLicense />
+          <Player ref={player} component={Short} inputProps={inputProps} durationInFrames={duration} fps={FPS} compositionWidth={dims.width} compositionHeight={dims.height} style={{ width: "100%", height: "100%" }} controls={false} spaceKeyToPlayOrPause={false} acknowledgeRemotionLicense />
           {onVideo.map(({ el, i, at }) => {
             const box = elementBoxPx(el.size, el.card);
             const w = box.w * at.scale * k;

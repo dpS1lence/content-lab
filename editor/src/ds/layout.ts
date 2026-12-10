@@ -1,10 +1,11 @@
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { motion, safeZone, type, zones } from "../../brand/tokens";
+import { unit } from "../../brand/tokens";
 
 /** Scale factor + safe insets for the current frame size (tokens are authored at 1080 wide). */
 export const useLayout = () => {
   const { width, height } = useVideoConfig();
-  const s = width / 1080;
+  const s = unit(width, height);
   const vertical = height / width > 1.6;
   const inset = vertical
     ? { top: safeZone.top * s, bottom: safeZone.bottom * s, left: safeZone.left * s, right: safeZone.right * s }

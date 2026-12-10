@@ -93,7 +93,7 @@ const normalizeLoudness = async (file: string) => {
 };
 
 /** First frame as the cover image (the hook is visible on it). */
-export const renderCover = async (p: Project, format: Format = "vertical") => {
+export const renderCover = async (p: Project, format: Format = p.format) => {
   const serveUrl = await getBundle();
   const inputProps = { project: p, assets: await assetsFor(referencedAssets(p)), transcripts: await loadTranscripts(p), analysis: await loadAnalysis(p), format };
   const composition = await selectComposition({ serveUrl, id: "Short", inputProps });
@@ -108,7 +108,7 @@ export const renderCover = async (p: Project, format: Format = "vertical") => {
 /** One frame of a (possibly modified) project, for option previews in the monitor. */
 export const renderFrame = async (p: Project, frame: number, name: string, scale = 0.5) => {
   const serveUrl = await getBundle();
-  const inputProps = { project: p, assets: await assetsFor(referencedAssets(p)), transcripts: await loadTranscripts(p), analysis: await loadAnalysis(p), format: "vertical" as Format };
+  const inputProps = { project: p, assets: await assetsFor(referencedAssets(p)), transcripts: await loadTranscripts(p), analysis: await loadAnalysis(p), format: p.format as Format };
   const composition = await selectComposition({ serveUrl, id: "Short", inputProps });
   await fs.mkdir(exportsDir(p.id), { recursive: true });
   const out = path.join(exportsDir(p.id), name);

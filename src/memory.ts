@@ -6,15 +6,18 @@ import fs from "node:fs";
 import path from "node:path";
 import { LEARNINGS_FILE, PROJECTS, listInspo, listPlans, loadIdeas, readJson, readText } from "./store.ts";
 import type { Plan, Stats } from "./types.ts";
+import { loadIg, postFor, watchPct } from "../shared/instagram.ts";
 
-type PastWork = { ref: string; title: string; summary: string; status: string; funnel: string; stats?: Stats; rating?: number; source: "content-lab" | "video-lab" };
+type PastWork = { ref: string; title: string; summary: string; status: string; funnel: string; stats?: Stats; rating?: number; source: "content-lab" | "video-lab" | "instagram" };
 
 /** Projects from the Video Lab (what we actually produced). */
 const videoLabProjects = async (): Promise<PastWork[]> => {
   const dir = PROJECTS;
   if (!fs.existsSync(dir)) return [];
   const out: PastWork[] = [];
+  const ig = loadIg(); // Instagram numbers, synced by the editor (shared/instagram.ts)
   for (const id of fs.readdirSync(dir)) {
+    if (id.startsWith(".")) continue;
     const p = await readJson<Record<string, any> | null>(path.join(dir, id, "project.json"), null);
     if (!p) continue;
     const brief = (await readText(path.join(dir, id, "brief.md"))).replace(/^# .*\n/, "").trim();
@@ -27,10 +30,43 @@ const videoLabProjects = async (): Promise<PastWork[]> => {
       funnel: p.strategy?.funnel ?? "",
       summary: [hook && `Hook: ${hook}`, brief && `Brief: ${brief.slice(0, 300)}`, script && `Script: ${script.slice(0, 300)}`, p.publish?.notes && `Notes: ${p.publish.notes}`].filter(Boolean).join(" | "),
       source: "video-lab",
+      stats: igStats(postFor(ig, id)),
     });
   }
   return out;
 };
+
+/** A linked Instagram post's numbers in the engine's Stats shape. */
+const igStats = (post: ReturnType<typeof postFor>): Stats | undefined =>
+  post?.numbers.views
+    ? {
+        platform: "instagram",
+        postedAt: post.timestamp,
+        url: post.permalink,
+        views: post.numbers.views,
+        likes: post.numbers.likes,
+        comments: post.numbers.comments,
+        shares: post.numbers.shares,
+        saves: post.numbers.saves,
+        follows: post.numbers.follows,
+        avgWatchPct: watchPct(post),
+      }
+    : undefined;
+
+/** Reels on the account that aren't linked to a Labs video (posted some other way): still evidence of what works. */
+const otherReels = (): PastWork[] =>
+  loadIg()
+    .posts.filter((p) => !p.video && p.productType === "REELS" && p.numbers.views)
+    .slice(0, 30)
+    .map((p) => ({
+      ref: `instagram:${p.id}`,
+      title: (p.caption.split("\n")[0] || p.permalink).slice(0, 70),
+      status: "posted",
+      funnel: "",
+      summary: `Instagram Reel (not made in Labs). Caption: ${p.caption.replace(/\s+/g, " ").slice(0, 280)}`,
+      stats: igStats(p),
+      source: "instagram",
+    }));
 
 const planWork = (p: Plan): PastWork => ({
   ref: p.id,
@@ -58,7 +94,7 @@ const overlap = (a: Set<string>, b: Set<string>) => [...a].filter((w) => b.has(w
 /** Everything the idea engine should know, as compact text sections. */
 export const gatherMemory = async (topic = "") => {
   const [plans, lab, inspo, ideas, learnings] = await Promise.all([listPlans(), videoLabProjects(), listInspo(), loadIdeas(), readText(LEARNINGS_FILE)]);
-  const work = [...plans.map(planWork), ...lab];
+  const work = [...plans.map(planWork), ...lab, ...otherReels()];
   const ranked = work.map((w) => ({ ...w, score: performance(w.stats) })).filter((w) => w.score != null).sort((a, b) => b.score! - a.score!);
   const statLine = (w: PastWork & { score: number | null }) =>
     `- ${w.title} [${w.funnel}] score ${w.score} · ${w.stats?.views} views, ${w.stats?.shares ?? 0} shares, ${w.stats?.saves ?? 0} saves, ${w.stats?.avgWatchPct ?? "?"}% watched${w.stats?.note ? ` · "${w.stats.note}"` : ""} · ${w.summary.slice(0, 160)}`;

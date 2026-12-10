@@ -13,5 +13,14 @@ const bg: Record<string, string> = {
   "Speed must be between ×0.25 and ×4.": "Скоростта трябва да е между ×0.25 и ×4.",
   "There is no clip {n}.": "Няма клип {n}.",
   "Camera footage ({name}): converting it to a format the browser plays smoothly…": "Кадри от камера ({name}): превръщам ги във формат, който браузърът пуска гладко…",
+  "You removed the question: {q}": "Махна въпроса: {q}",
+  "Instagram doesn't accept the token any more (expired or revoked). Connect again with a new one.": "Instagram вече не приема токена (изтекъл е или е отменен). Свържи се отново с нов.",
+  "Instagram isn't connected yet.": "Instagram още не е свързан.",
+  "That doesn't look like an access token.": "Това не прилича на токен за достъп.",
+  "Linked to the Instagram post {url}": "Свързано с публикацията в Instagram {url}",
+  "That isn't a link.": "Това не е линк.",
+  "Marked as posted: {url}": "Отбелязано като публикувано: {url}",
+  "This token can't reach your Instagram account. Pages it sees: {pages}. Missing permissions: {need}. In Graph API Explorer, Get User Access Token again with these permissions, and in Meta's popup choose your business, your Facebook page and your Instagram account (“Opt in to all current and future…” is fine).": "Токенът не стига до профила ти в Instagram. Страници, които вижда: {pages}. Липсващи разрешения: {need}. В Graph API Explorer натисни отново Get User Access Token с тези разрешения и в прозореца на Meta избери бизнеса си, Facebook страницата и профила в Instagram („Opt in to all current and future…“ е наред).",
+  "none": "няма",
 };
 export default bg;

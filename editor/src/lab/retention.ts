@@ -17,7 +17,7 @@ import { FRAMEWORKS, FUNNEL } from "./strategy";
 import type { Project, Word } from "./schema";
 import { bodyDurationMs, outputWords, segmentFrames, toSegments } from "./timeline";
 import { t } from "../../brand/i18n";
-import { safeZone, type, zones } from "../../brand/tokens";
+import { formats, safeZone, type, unit, zones } from "../../brand/tokens";
 
 export type Check = { id: string; level: "ok" | "warn" | "fail"; title: string; detail: string };
 
@@ -233,11 +233,14 @@ export const analyze = (
       : { id: "timeline", level: "ok", title: "Timeline continuous", detail: `${segs.length} segments, no gaps or overlaps.` },
   );
 
-  // Layout: nothing but captions in the caption band (vertical 1080×1920 reference).
-  const captionTop = 1920 - safeZone.bottom - (zones.captionLines * type.caption * 1.32 + zones.captionPad);
+  // Layout: nothing but captions in the caption band (in the video's own frame).
+  const { width: FW, height: FH } = formats[project.format];
+  const FU = unit(FW, FH);
+  const bottomInset = FH / FW > 1.6 ? safeZone.bottom : 90;
+  const captionTop = FH - (bottomInset + zones.captionLines * type.caption * 1.32 + zones.captionPad) * FU;
   const crowding = [
-    ...o.stickers.filter((x) => x.y * 1920 + x.size / 2 > captionTop - zones.zoneGap / 2).map((x) => `sticker ${x.src} @${sec(x.atMs)}`),
-    ...o.callouts.filter((x) => x.y * 1920 + 40 > captionTop - zones.zoneGap / 2).map((x) => `callout "${x.text}" @${sec(x.atMs)}`),
+    ...o.stickers.filter((x) => x.y * FH + (x.size * FU) / 2 > captionTop - (zones.zoneGap * FU) / 2).map((x) => `sticker ${x.src} @${sec(x.atMs)}`),
+    ...o.callouts.filter((x) => x.y * FH + 40 * FU > captionTop - (zones.zoneGap * FU) / 2).map((x) => `callout "${x.text}" @${sec(x.atMs)}`),
   ];
   add(
     crowding.length
@@ -261,13 +264,13 @@ export const analyze = (
         detail: variety >= 0.25 ? `${camShots.length} shots, lengths vary like a human edit.` : "Shot lengths are too even (reads as a metronome); use the rhythm engine or vary the cut.",
       });
 
-    // Elements and stickers must not cover the face (vertical 1080×1920 reference).
+    // Elements and stickers must not cover the face (in the video's own frame).
     const covering: string[] = [];
     const check = (label: string, atMs: number, dur: number, x: number | undefined, y: number | undefined, size: number) => {
-      const face = faceBoxDuring(shots, project, 1080, 1920, atMs, atMs + dur);
+      const face = faceBoxDuring(shots, project, FW, FH, atMs, atMs + dur);
       if (!face) return;
-      const c = x !== undefined && y !== undefined ? { x, y, scale: 1 } : autoPlace(size, 1080, 1920, face, overlayBoxes(o, atMs, atMs + dur, 1080, 1920, Boolean(o.hook)));
-      const half = { w: (size * c.scale) / 2 / 1080, h: (size * c.scale) / 2 / 1920 };
+      const c = x !== undefined && y !== undefined ? { x, y, scale: 1 } : autoPlace(size, FW, FH, face, overlayBoxes(o, atMs, atMs + dur, FW, FH, Boolean(o.hook)));
+      const half = { w: (size * c.scale * FU) / 2 / FW, h: (size * c.scale * FU) / 2 / FH };
       const ox = Math.min(c.x + half.w, face.x + face.w) - Math.max(c.x - half.w, face.x);
       const oy = Math.min(c.y + half.h, face.y + face.h) - Math.max(c.y - half.h, face.y);
       if (ox > 0.02 && oy > 0.02) covering.push(`${label} @${sec(atMs)}`);

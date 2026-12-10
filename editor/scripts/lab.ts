@@ -9,7 +9,7 @@
  *   prep <id> [--force]                transcript (word timestamps), scenes, posters
  *   autocut <id> [--gap 350] [--keep-fillers]
  *   check <id>                         retention score against brand/PLAYBOOK.md
- *   render <id> [--format vertical|site|square|all] [--variants] [--cover]
+ *   render <id> [--format vertical|horizontal|site|square|all] [--variants] [--cover]   (default: the video's own format)
  *   status <id> <status>
  *   list
  *
@@ -19,7 +19,8 @@
  *   option-clip <id> <fromSec> <toSec> <name.mp4> [--set path=value …]  short clip with overrides
  *   log <id> "<text>" [--kind step|done|warn]   show progress in the monitor
  *   ask <id> <decision.json>           ask the user to pick an option in the monitor
- *   answers <id>                       answered decisions + open notes
+ *   answers <id>                       answered decisions, questions the user removed, open notes
+ *   instagram [sync|posted <id> <url>|unpost <id> <platform>]   Results: the posts' numbers (synced), or mark a video posted
  *   timeline <id> [done]               the user's timeline hand-off (note + what changed); done closes it
  *   edit <id> '<op json>' [--label …]  edit the timeline with the editor's own commands (src/lab/ops.ts); undoable
  *   undo|redo|history <id>             the shared undo history (user + Claude)
@@ -53,6 +54,8 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { Decision } from "../src/lab/review";
 import { ask, loadReview, log, setNoteResolved } from "./lib/review";
+import { addPostLink, removePostLink, syncAndLink } from "./lib/instagram";
+import { igConnected, loadIg, watchPct } from "../../shared/instagram.ts";
 import { computeClips } from "../src/lab/edit";
 import { closeHandoff, describeTracks, loadHandoff, ensureBase } from "./lib/handoff";
 import { commitEdit, loadHistory, redoEdit, undoEdit } from "./lib/history";
@@ -166,7 +169,7 @@ const freshPreview = async (p: Project) => {
   const [pv, pj] = await Promise.all([stat(out).catch(() => null), stat(path.join(projectDir(p.id), "project.json"))]);
   if (pv && pv.mtimeMs > pj.mtimeMs) return out;
   await log(p.id, "Rendering a fresh preview for Gemini…");
-  return renderProject(p, { format: "vertical", preview: true });
+  return renderProject(p, { format: p.format, preview: true });
 };
 
 const saveGemini = async (id: string, name: string, data: unknown) => {
@@ -288,7 +291,7 @@ const commands: Record<string, () => Promise<void>> = {
 
   async render() {
     const p = await loadProject(args[0] ?? fail("usage: render <id>"));
-    const fmt = values.format ?? "vertical";
+    const fmt = values.format ?? p.format;
     const formats = (fmt === "all" ? p.outputs : fmt.split(",")) as Project["outputs"];
     for (const f of formats) if (!FORMATS.includes(f)) fail(`format must be one of ${FORMATS.join(", ")}, all`);
     await log(p.id, `Rendering ${formats.join(" + ")}${values.variants ? " with hook variants" : ""}…`);
@@ -494,7 +497,7 @@ const commands: Record<string, () => Promise<void>> = {
     await log(p.id, `Rendering ${hooks.length} hook openings for Gemini…`);
     const clips = [];
     for (const [i, h] of hooks.entries()) {
-      const out = await renderProject(p, { format: "vertical", preview: true, hook: h, name: `_hook${i + 1}.mp4`, frameRange: [0, 4 * 30 - 1] });
+      const out = await renderProject(p, { format: p.format, preview: true, hook: h, name: `_hook${i + 1}.mp4`, frameRange: [0, 4 * 30 - 1] });
       clips.push({ file: await uploadVideo(out), label: `Clip ${i + 1} (hook: "${h}")`, fps: 3 });
     }
     const r = await askVideos<HookRank>(clips, HOOK_PROMPT(projectContext(p, await loadTranscripts(p)), hooks.length), HOOK_SCHEMA);
@@ -684,14 +687,15 @@ const commands: Record<string, () => Promise<void>> = {
     const [id, from, to, name] = args;
     if (!id || !from || !to || !name) fail("usage: option-clip <id> <fromSec> <toSec> <name.mp4> [--set path=value]");
     const p = withOverrides(await loadProject(id), values.set ?? []);
-    const out = await renderProject(p, { format: "vertical", preview: true, name, frameRange: [Math.round(Number(from) * 30), Math.round(Number(to) * 30) - 1] });
+    const out = await renderProject(p, { format: p.format, preview: true, name, frameRange: [Math.round(Number(from) * 30), Math.round(Number(to) * 30) - 1] });
     console.log(`→ ${out}`);
   },
 
   async preview() {
     const id = args[0] ?? fail("usage: preview <id>");
     await log(id, "Rendering preview…");
-    const out = await renderProject(await loadProject(id), { format: "vertical", preview: true });
+    const pr = await loadProject(id);
+    const out = await renderProject(pr, { format: pr.format, preview: true });
     await log(id, "Preview ready", "done");
     console.log(`→ ${out}`);
   },
@@ -712,12 +716,39 @@ const commands: Record<string, () => Promise<void>> = {
     }
   },
 
+  async instagram() {
+    const [sub, id, x] = args;
+    if (sub === "posted") {
+      if (!id || !x) fail("usage: instagram posted <id> <post url>");
+      await addPostLink(id, x);
+      return console.log(`Marked as posted: ${x}`);
+    }
+    if (sub === "unpost") {
+      if (!id || !x) fail("usage: instagram unpost <id> <instagram|tiktok|youtube|facebook|site>");
+      await removePostLink(id, x);
+      return console.log("Link removed");
+    }
+    if (sub === "sync") await syncAndLink();
+    const d = loadIg();
+    if (!igConnected()) console.log("Instagram isn't connected (Results page in the Videos tab, or INSTAGRAM_TOKEN in the workspace's .env).");
+    if (d.account) console.log(`@${d.account.username} · ${d.account.followers ?? "?"} followers · synced ${d.syncedAt ?? "never"}${d.error ? ` · last error: ${d.error}` : ""}`);
+    for (const p of [...d.posts].sort((a, b) => (b.numbers.views ?? 0) - (a.numbers.views ?? 0)).slice(0, 30)) {
+      const n = p.numbers;
+      const w = watchPct(p);
+      console.log(
+        `${p.timestamp.slice(0, 10)}  ${String(n.views ?? "-").padStart(7)} views  ${w != null ? `${w}% watched` : n.avgWatchMs ? `${(n.avgWatchMs / 1000).toFixed(1)}s avg` : "-"}  ♥${n.likes ?? "-"} 💬${n.comments ?? "-"} ↗${n.shares ?? "-"} 🔖${n.saves ?? "-"}  ${p.video ? `[${p.video.id}]` : p.video === null ? "[not Labs]" : "[unlinked]"}  ${p.caption.split("\n")[0].slice(0, 60)}`,
+      );
+    }
+  },
+
   async answers() {
     const r = await loadReview(args[0] ?? fail("usage: answers <id>"));
     for (const d of r.decisions) {
       const o = d.options.find((x) => x.id === d.answer);
       console.log(`${o ? "✓" : "…"} [${d.id}] ${d.question}\n    ${o ? `→ ${o.label} (${o.id})` : "waiting"}${d.note ? `\n    note: ${d.note}` : ""}`);
     }
+    if (r.removed.length) console.log(`\nRemoved by you (don't ask again unless something changed):`);
+    for (const x of r.removed) console.log(`  ✗ [${x.id}] ${x.question}`);
     const h = await loadHandoff(args[0]);
     if (h?.status === "open") console.log(`\nTimeline hand-off waiting (${h.at}): run \`lab timeline ${args[0]}\``);
     const open = r.notes.filter((n) => !n.resolved);

@@ -48,10 +48,16 @@ export const PlanView = ({ id }: { id: string }) => {
   const total = p.shots.reduce((sum, s) => sum + s.seconds, 0);
 
   return (
+    <>
+    <div className="pagebar">
+      <a className="back" href="#/" title={t("Plans")} aria-label={t("Plans")}>←</a>
+      <Inline className="ptitle" value={p.title} onSave={(v) => save((x) => void (x.title = v))} />
+      <nav className="seg">
+        {TABS.map((k) => <button key={k} className={k === tab ? "on" : ""} onClick={() => setTab(k)}>{tabLabel(k)}</button>)}
+      </nav>
+    </div>
     <main className="page wide">
       <div className="plan-head">
-        <a className="back" href="#/">{t("← Plans")}</a>
-        <Inline className="title" value={p.title} onSave={(v) => save((x) => void (x.title = v))} />
         <Inline className="logline" value={p.logline} multiline onSave={(v) => save((x) => void (x.logline = v))} />
         <div className="chips">
           <select className={`chip-select ${p.status}`} value={p.status} onChange={(e) => save((x) => void (x.status = e.target.value as Plan["status"]))}>
@@ -90,10 +96,6 @@ export const PlanView = ({ id }: { id: string }) => {
       </div>
       {copied ? <div className="toast">{copied}</div> : null}
       {drawing ? <p className="drawing-note"><span className="spin" /> {t(drawing > 1 ? "Drawing {n} shots with {provider}… they appear when ready." : "Drawing {n} shot with {provider}… they appear when ready.", { n: drawing, provider: d.jobs[0].provider })}</p> : null}
-
-      <nav className="tabs">
-        {TABS.map((k) => <button key={k} className={k === tab ? "on" : ""} onClick={() => setTab(k)}>{tabLabel(k)}</button>)}
-      </nav>
 
       {tab === "storyboard" ? (
         <>
@@ -135,6 +137,7 @@ export const PlanView = ({ id }: { id: string }) => {
         />
       ) : null}
     </main>
+    </>
   );
 };
 

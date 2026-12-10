@@ -10,6 +10,7 @@
  */
 import { AbsoluteFill, Easing, Freeze, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { blooper, font, shadow } from "../../brand/tokens";
+import { unit } from "../../brand/tokens";
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
@@ -56,7 +57,7 @@ const Bars: React.FC = () => {
 export const BlooperTag: React.FC<{ label?: string; sub?: string; y?: number; bars?: boolean }> = ({ label = "BLOOPER", sub, y = blooper.y, bars }) => {
   const frame = useCurrentFrame();
   const { fps, width, height, durationInFrames: D } = useVideoConfig();
-  const s = width / 1080;
+  const s = unit(width, height);
   if (bars) return <Bars />;
   const inP = spring({ frame, fps, config: blooper.spring });
   const outP = interpolate(frame, [D - blooper.exitFrames, D - 1], [0, 1], { ...clamp, easing: Easing.in(Easing.quad) });

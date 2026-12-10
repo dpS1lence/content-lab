@@ -151,5 +151,7 @@ const bg: Record<string, string> = {
   "{n} needed thing(s) missing: fix those first.": "Липсват {n} задължителни неща: оправи първо тях.",
   "Ready to make videos.": "Готово за правене на видеа.",
   "{n} optional thing(s) off.": "{n} допълнителни неща са изключени.",
+  "INSTAGRAM_TOKEN (Results: your posts' numbers)": "INSTAGRAM_TOKEN (Резултати: числата на публикациите ти)",
+  "Connect on the Results page (Videos tab → Results); it walks you through getting the token": "Свържи от страницата Резултати (Видеа → Резултати); там пише как да вземеш токена",
 };
 export default bg;

@@ -19,6 +19,7 @@ import { t as tr } from "../../brand/i18n";
 import { alpha, color, font, gradient, radius } from "../../brand/tokens";
 import europe from "./data/europe.json";
 import { useLayout } from "./layout";
+import { unit } from "../../brand/tokens";
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const outCubic = Easing.out(Easing.cubic);
@@ -370,9 +371,9 @@ export const MeaningScene: React.FC<{
  */
 export const LocationTag: React.FC<{ place?: string; city?: string }> = ({ place = tr("Community Center"), city = tr("Your city") }) => {
   const frame = useCurrentFrame();
-  const { fps, width, durationInFrames: D } = useVideoConfig();
+  const { fps, width, height, durationInFrames: D } = useVideoConfig();
   const { aboveCaptions } = useLayout();
-  const s = (width / 1080) * 1.35;
+  const s = unit(width, height) * 1.35;
   const drop = interpolate(frame, [0, 9], [-160, 0], { ...clamp, easing: Easing.out(Easing.bounce) });
   const pinIn = interpolate(frame, [0, 4], [0, 1], clamp);
   const unroll = interpolate(frame, [8, 20], [0, 1], { ...clamp, easing: outCubic });

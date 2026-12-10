@@ -17,6 +17,7 @@
 import { AbsoluteFill, Easing, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { t } from "../../brand/i18n";
 import { alpha, brand, color, font, gradient, logos, safeZone } from "../../brand/tokens";
+import { unit } from "../../brand/tokens";
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const ease = Easing.inOut(Easing.cubic);
@@ -84,7 +85,7 @@ export const BubbleRing: React.FC<{ windows: BubbleWindow[] }> = ({ windows }) =
   if (p <= 0.4) return null;
   const g = geometry(p, face, W, H);
   const r = g.fr * g.scale;
-  const s = W / 1080;
+  const s = unit(W, H);
   return (
     <div
       style={{
@@ -107,7 +108,7 @@ export const BubbleRing: React.FC<{ windows: BubbleWindow[] }> = ({ windows }) =
 export const ExplainerStage: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps, width: W } = useVideoConfig();
-  const s = W / 1080;
+  const s = unit(W, useVideoConfig().height);
   const t = frame / fps;
   const blob = (c: string, x: number, y: number, size: number, ph: number) => (
     <div
@@ -378,7 +379,7 @@ const Burst: React.FC<{ p: number; r: number; colorTick?: string; n?: number }> 
 export const NotebookJourney: React.FC<{ cues: JourneyCues }> = ({ cues }) => {
   const { at, lin, frame, fps } = useCue();
   const { width: W, durationInFrames: D } = useVideoConfig();
-  const s = W / 1080;
+  const s = unit(W, useVideoConfig().height);
   const t = frame / fps;
 
   const pop = at(cues.show, { damping: 9, stiffness: 200, mass: 0.7 });
@@ -501,7 +502,7 @@ const Cursor: React.FC<{ at: number; size: number; taps?: number }> = ({ at, siz
 export const LogoPops: React.FC<{ items: LogoItem[]; shake?: number; outAt?: number }> = ({ items, shake, outAt }) => {
   const { at, lin, frame, fps } = useCue();
   const { width: W, height: H, durationInFrames: D } = useVideoConfig();
-  const s = W / 1080;
+  const s = unit(W, H);
   const shakeT = shake === undefined ? -1 : frame - Math.round((shake / 1000) * fps);
   const wobble = shakeT >= 0 && shakeT < 16 ? Math.sin(shakeT * 1.9) * (1 - shakeT / 16) * 13 : 0;
   return (

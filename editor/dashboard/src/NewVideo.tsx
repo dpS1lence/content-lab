@@ -60,6 +60,7 @@ export const NewVideo: React.FC<{ onClose: () => void; onCreated: (id: string) =
   const [prompt, setPrompt] = useState("");
   const [funnel, setFunnel] = useState("");
   const [language, setLanguage] = useState("bg");
+  const [format, setFormat] = useState<"vertical" | "horizontal">("vertical");
   const [files, setFiles] = useState<File[]>([]);
   const [progress, setProgress] = useState<Record<string, number> | undefined>();
   const [created, setCreated] = useState<string | null>(null);
@@ -69,7 +70,7 @@ export const NewVideo: React.FC<{ onClose: () => void; onCreated: (id: string) =
   const create = async () => {
     setError("");
     try {
-      const p = await api.create({ title, prompt, funnel: funnel || undefined, language });
+      const p = await api.create({ title, prompt, funnel: funnel || undefined, language, format });
       const prog: Record<string, number> = Object.fromEntries(files.map((f) => [f.name, 0]));
       setProgress({ ...prog });
       for (const f of files) {
@@ -84,6 +85,11 @@ export const NewVideo: React.FC<{ onClose: () => void; onCreated: (id: string) =
 
   const message = created ? t("Work on video project {id}", { id: created }) : "";
   return (
+    <>
+    <div className="pagebar">
+      <a className="back" href="#/" title={t("All videos")} aria-label={t("All videos")}>←</a>
+      <h1>{t("New video")}</h1>
+    </div>
     <main className="newpage">
       <div className="newform">
         {created ? (
@@ -102,13 +108,29 @@ export const NewVideo: React.FC<{ onClose: () => void; onCreated: (id: string) =
         ) : (
           <>
             <div>
-              <h1>{t("New video")}</h1>
               <p className="muted">{t("Give Claude everything it needs. Once created, open a new chat and send the line from the next screen.")}</p>
             </div>
             <label>
               {t("Title")}
               <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("e.g. How we collect payments")} disabled={busy} />
             </label>
+            <div className="fmtpick" role="radiogroup" aria-label={t("Format")}>
+              <span className="fmtlabel">{t("Format")}</span>
+              {(
+                [
+                  ["vertical", t("Vertical · 9:16"), t("TikTok, Reels, Shorts, Stories")],
+                  ["horizontal", t("Horizontal · 16:9"), t("YouTube, website, presentations")],
+                ] as const
+              ).map(([k, label, use]) => (
+                <button key={k} type="button" role="radio" aria-checked={format === k} className={format === k ? "on" : ""} onClick={() => setFormat(k)} disabled={busy}>
+                  <span className={`frame ${k}`} />
+                  <span className="fmttext">
+                    <b>{label}</b>
+                    <span className="muted">{use}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
             <label>
               {t("What should Claude do?")}
               <textarea
@@ -147,6 +169,7 @@ export const NewVideo: React.FC<{ onClose: () => void; onCreated: (id: string) =
         )}
       </div>
     </main>
+    </>
   );
 };
 

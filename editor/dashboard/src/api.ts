@@ -6,6 +6,7 @@ import type { Project, Word } from "../../src/lab/schema";
 import type { Handoff } from "../../scripts/lib/handoff";
 import type { HistoryView } from "../../scripts/lib/history";
 import type { Filmstrip } from "../../scripts/lib/strips";
+import type { IgData } from "../../../shared/instagram.ts";
 
 export type ProjectSummary = {
   id: string;
@@ -13,11 +14,16 @@ export type ProjectSummary = {
   status: string;
   updated: string;
   funnel: string;
+  format: "vertical" | "horizontal";
+  /** Length of the edit (0 before there is footage). */
+  durationMs: number;
   poster: string | null;
   /** Open questions from Claude. */
   waiting: number;
   /** When Claude last logged something (ISO), for "Claude is working". */
   lastActivity: string | null;
+  /** The linked Instagram post's latest numbers (Results). */
+  ig: { views: number | null; watchPct: number | null; url: string } | null;
 };
 export type Detail = {
   project: Project;
@@ -53,13 +59,27 @@ const uploadWithProgress = (id: string, file: File, onProgress: (fraction: numbe
     x.send(file);
   });
 
+export type Instagram = IgData & { connected: boolean; videos: { id: string; title: string }[] };
+
 export const api = {
-  create: (b: { title: string; prompt: string; funnel?: string; language?: string }) => req<{ id: string }>("/api/projects", { method: "POST", body: JSON.stringify(b) }),
+  addPostLink: (id: string, url: string) => req<{ ok: true }>(`/api/projects/${enc(id)}/links`, { method: "POST", body: JSON.stringify({ url }) }),
+  removePostLink: (id: string, platform: string) => req<{ ok: true }>(`/api/projects/${enc(id)}/links/${enc(platform)}`, { method: "DELETE" }),
+  instagram: () => req<Instagram>("/api/instagram"),
+  igSync: () => req<{ ok: true }>("/api/instagram/sync", { method: "POST" }),
+  igConnect: (token: string) => req<{ ok: true }>("/api/instagram/token", { method: "POST", body: JSON.stringify({ token }) }),
+  igDisconnect: () => req<{ ok: true }>("/api/instagram/token", { method: "DELETE" }),
+  /** video: an id, null = none of my videos, undefined = let Labs guess again. */
+  igLink: (post: string, video: string | null | undefined) => req<{ ok: true }>("/api/instagram/link", { method: "POST", body: JSON.stringify({ post, video }) }),
+  create: (b: { title: string; prompt: string; funnel?: string; language?: string; format?: string }) => req<{ id: string }>("/api/projects", { method: "POST", body: JSON.stringify(b) }),
   upload: uploadWithProgress,
   projects: () => req<ProjectSummary[]>("/api/projects"),
   project: (id: string) => req<Detail>(`/api/projects/${enc(id)}`),
   answer: (id: string, decision: string, answer: string, note?: string) =>
     req(`/api/projects/${enc(id)}/decisions/${enc(decision)}`, { method: "POST", body: JSON.stringify({ answer, note }) }),
+  /** Remove one of Claude's questions (asked or answered). */
+  removeDecision: (id: string, decision: string) => req(`/api/projects/${enc(id)}/decisions/${enc(decision)}`, { method: "DELETE" }),
+  /** Move a video to projects/.trash (its footage stays). */
+  trashProject: (id: string) => req<{ trashed: string }>(`/api/projects/${enc(id)}`, { method: "DELETE" }),
   addNote: (id: string, atMs: number, text: string) => req(`/api/projects/${enc(id)}/notes`, { method: "POST", body: JSON.stringify({ atMs, text }) }),
   /** Timeline editor: save a change (already applied with src/lab/ops.ts) as one labelled undo step. */
   saveProject: (id: string, project: Project, label: string) =>

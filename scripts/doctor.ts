@@ -79,6 +79,7 @@ check(fs.existsSync(FOOTAGE_ROOT), "optional", t("Footage folder {path}", { path
 check(!!process.env.PIXABAY_API_KEY, "optional", t("PIXABAY_API_KEY (stock video, images, music)"), t("Free key at {url}, then add it to {file}", { url: "pixabay.com/api/docs", file: path.join(WS, ".env") }));
 check(!!process.env.FREESOUND_API_KEY, "optional", t("FREESOUND_API_KEY (sound effects)"), t("Free key at {url}, then add it to {file}", { url: "freesound.org/apiv2/apply", file: path.join(WS, ".env") }));
 check(!!process.env.GEMINI_API_KEY, "optional", t("GEMINI_API_KEY (watches footage, reviews cuts)"), t("Free key at {url}, then add it to {file}", { url: "aistudio.google.com/apikey", file: path.join(WS, ".env") }));
+check(!!process.env.INSTAGRAM_TOKEN, "optional", t("INSTAGRAM_TOKEN (Results: your posts' numbers)"), t("Connect on the Results page (Videos tab → Results); it walks you through getting the token"));
 
 // ── Library ─────────────────────────────────────────────────────────────
 section = t("Library");

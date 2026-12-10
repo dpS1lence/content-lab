@@ -169,7 +169,8 @@ const bg: Record<string, string> = {
   "Drag to place the drop": "Влачи, за да наместиш дропа",
   "Drag left/right to place the song. The yellow marks are its drops.": "Влачи наляво/надясно, за да наместиш песента. Жълтите черти са дроповете ѝ.",
   "Drop in the music": "Дроп в музиката",
-  "No music": "Без музика"
+  "No music": "Без музика",
+  "Drag to make the video bigger or smaller · double-click to reset": "Плъзни, за да направиш видеото по-голямо или по-малко · двоен клик го връща",
 };
 
 export default bg;

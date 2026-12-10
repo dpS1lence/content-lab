@@ -9,6 +9,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="./src/styles.css" />
+    <!-- Light or dark before the first paint (app/src/theme.ts) -->
+    <script>document.documentElement.dataset.theme = localStorage.getItem("labs.theme") === "dark" ? "dark" : "light";</script>
   </head>
   <body>
     <div id="root"></div>
