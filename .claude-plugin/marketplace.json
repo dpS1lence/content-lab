@@ -1,0 +1,14 @@
+{
+  "name": "content-lab",
+  "description": "Labs: decide what to film and edit it with AI, learned from your own videos and results.",
+  "owner": { "name": "David Petkov", "url": "https://github.com/dpS1lence" },
+  "plugins": [
+    {
+      "name": "labs",
+      "source": "./plugins/labs",
+      "description": "Set up Labs, get video ideas built on what worked for you, update what works for you, and edit videos with AI.",
+      "category": "productivity",
+      "tags": ["video", "creator", "content", "editing"]
+    }
+  ]
+}

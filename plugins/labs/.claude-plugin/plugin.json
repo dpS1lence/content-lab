@@ -1,0 +1,11 @@
+{
+  "name": "labs",
+  "displayName": "Labs",
+  "version": "1.0.0",
+  "description": "Decide what to film and edit it with AI. Labs learns what works for you from your own videos and results, suggests your next videos, and edits the footage. Free and local: set it up, get ideas, update what works for you, edit a video.",
+  "author": { "name": "David Petkov", "url": "https://github.com/dpS1lence" },
+  "homepage": "https://github.com/dpS1lence/content-lab",
+  "repository": "https://github.com/dpS1lence/content-lab",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "keywords": ["video", "content", "creator", "instagram", "reels", "tiktok", "ideas", "editing"]
+}

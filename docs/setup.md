@@ -4,6 +4,20 @@ The details behind the [README](../README.md): what you need, where your data li
 
 ## Install
 
+**As a Claude Code plugin.** In Claude Code, run `/plugin install labs --marketplace dpS1lence/content-lab`, or run these two steps on older versions:
+
+```text
+/plugin marketplace add dpS1lence/content-lab
+/plugin install labs@content-lab
+```
+
+Then say "set up Labs" (`/labs:setup`).
+- Claude clones this repo (to `~/content-lab` by default), runs everything below, creates your workspace and starts the app.
+- It remembers the folder in `~/.config/labs/home`. Set `LABS_HOME` to use another one.
+- The plugin itself only holds four skills (`plugins/labs/skills/`: setup, ideas, profile, video). The app stays in the folder Claude cloned, so plugin updates never touch your data.
+
+**By hand:**
+
 ```bash
 npm install          # also creates ./workspace from the example brand on first run
 npm run setup        # once: transcription, scene detection, noise removal, downloads, a local text model
@@ -89,6 +103,8 @@ Open this repo in [Claude Code](https://claude.com/claude-code) and say:
 - **"Work on video project &lt;id&gt;"**: Claude edits the video and asks you the taste calls in the monitor.
 
 The rules Claude follows are in `CLAUDE.md` and `editor/CLAUDE.md`; your workspace's `CLAUDE.md` is added on top.
+
+With the plugin installed, the same works from any folder: `/labs:ideas`, `/labs:profile`, `/labs:video <id>` and `/labs:setup` find your Labs folder and read the same rules.
 
 ## Commands
 

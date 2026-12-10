@@ -90,7 +90,30 @@ Anyone who films their own short videos to grow something:
 
 ## Get started
 
+There are two ways to get Labs, and both are free.
+
+### The easy way: with Claude
+
+If you use [Claude Code](https://claude.com/claude-code), add Labs as a plugin:
+
+```text
+/plugin install labs --marketplace dpS1lence/content-lab
+```
+
+Then say **"set up Labs"**. Claude downloads it, installs what it needs, asks about your brand and opens the app. After that, just talk to it:
+
+| Say | Or type | What happens |
+|---|---|---|
+| "What should I film next?" | `/labs:ideas` | New ideas, built on your best videos |
+| "What works for me?" | `/labs:profile` | Claude reads your videos and results and updates what works for you |
+| "Edit video 2026-12-…" | `/labs:video <id>` | Claude edits it and asks you about music, B-roll and endings |
+| "Start Labs" / "Update Labs" | `/labs:setup` | Opens the app, or gets the latest version |
+
+### Download it yourself
+
 ```bash
+git clone https://github.com/dpS1lence/content-lab
+cd content-lab
 npm install
 npm run setup     # installs the tools it needs, once
 npm run labs      # then open http://localhost:4500

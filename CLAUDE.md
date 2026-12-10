@@ -45,6 +45,9 @@ The Ideas tab has two engines: the local model, or **Claude in the chat** (you).
 4. In the chat, give a short summary (titles + one line each); the full ideas are in the app.
 Votes: 👍/👎 moves an idea to the Liked / Disliked pile (changeable later) and steers the next batch. `npm run plan -- ideas --n 6 [--topic …]` runs the local engine.
 
+## The Claude Code plugin
+`plugins/labs/` is a Claude Code plugin (marketplace: `.claude-plugin/marketplace.json`, name `content-lab`) with four skills: `setup`, `ideas`, `profile`, `video`. They find the Labs folder (`LABS_HOME`, `~/.config/labs/home`, `~/content-lab`) and repeat the two procedures above plus `editor/CLAUDE.md`'s start, so keep them in step when those change, bump `version` in `plugins/labs/.claude-plugin/plugin.json` (users only get a new version when it changes), and check with `claude plugin validate .`.
+
 ## Commands
 - `npm run labs`: all of Labs (ideas :4500 + editing :4400; open http://localhost:4500). `npm run lab` starts only the Ideas half; the Videos tab can start the editor on demand (`src/videolab.ts`).
 - `npm run plan -- status|evidence|profile|learn|claude-profile|set-profile|ideas|claude-ideas|add-ideas|vote|make|inspo|log` (see `scripts/cli.ts` header)
