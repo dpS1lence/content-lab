@@ -6,7 +6,7 @@
  *     .env                API keys for this brand (optional; the repo's .env is read first)
  *     CLAUDE.md           brand-specific rules for Claude (imported through CLAUDE.local.md)
  *     brand/              context.md (who we are), PLAYBOOK.md, theme.json, vocabulary.json, assets/
- *     plans/ inspiration/ memory/     planning data
+ *     inspiration/ memory/            ideas data (memory/profile.md: what works for the creator)
  *     projects/                       editing projects
  *
  * Pick one with LAB_WORKSPACE in the repo's .env (a path; ~ works). Without it the app uses ./workspace,
@@ -76,7 +76,6 @@ export const LANG: Language = (process.env.LAB_LANG as Language) || config.langu
 /** The language's English name, for prompts ("Write every field in Bulgarian"). */
 export const LANG_NAME = ({ en: "English", bg: "Bulgarian" } as const)[LANG];
 
-export const PLANS = path.join(WS, "plans");
 export const INSPO = path.join(WS, "inspiration");
 export const MEMORY = path.join(WS, "memory");
 export const PROJECTS = path.join(WS, "projects");

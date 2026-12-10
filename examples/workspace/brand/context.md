@@ -1,6 +1,6 @@
 # Who we make content for (edit me)
 
-The idea engine and the storyboard engine read this file on every run. Keep it short and true: the AI only uses features, prices and offers written here.
+The idea engine reads this file on every run. Keep it short and true: the AI only uses features, prices and offers written here.
 
 ## The brand: Planly (planly.example)
 - **What it is:** a booking and scheduling app for small studios: yoga, pilates, dance, music lessons.

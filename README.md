@@ -2,12 +2,13 @@
 
 A local AI studio for short-form video (Reels, TikTok, YouTube Shorts). It covers the whole path:
 
-1. **Plan** before you film: ideas, a storyboard of 5-8 sketched shots, the shoot day and the script.
-2. **Edit** the footage afterwards with AI: auto-cut, captions, camera moves, motion graphics, sound and review.
+1. **Ideas** that fit *you*: Labs learns what works for you from your own videos and their results, then suggests remixes of your winners and experiments from references you saved.
+2. **Edit** the footage with AI: auto-cut, captions, camera moves, motion graphics, sound and review.
+3. **Results** come back from Instagram, so the next ideas learn from what actually performed.
 
 It runs on your machine, uses free local models by default, and works best with [Claude](https://claude.com/claude-code) as the editor in the chat.
 
-Everything about *your* brand lives in a separate **workspace** folder: name, colors, logos, playbook, plans, ideas, video projects and API keys. This repo stays brand-free, so you can keep your workspace private and still pull updates.
+Everything about *your* brand lives in a separate **workspace** folder: name, colors, logos, playbook, ideas, video projects and API keys. This repo stays brand-free, so you can keep your workspace private and still pull updates.
 
 ```bash
 npm install          # also creates ./workspace from the example brand on first run
@@ -30,18 +31,19 @@ A fresh clone has the whole app, an example brand (a fictional app called Planly
 
 ## The tabs
 
-Two tabs. **Ideas** is optional: use it when you want help finding or planning a video. **Videos** is where every video lives.
+Two tabs. **Ideas** is optional: use it when you want help deciding what to film. **Videos** is where every video lives.
 
 **Ideas**
-- **Inspiration:** paste TikTok / Instagram / YouTube links or drop screen recordings. Each one is downloaded, transcribed and broken down: hook, format, structure, why it works, how to use it for your brand.
-- **Ideas:** generate ideas (topic, funnel stage, safe ↔ wild) with the local model or with Claude in the chat. 👍 / 👎 teaches the engine your taste, **Storyboard it →** turns one into a plan.
-- **Plans:** describe a messy idea → **Make storyboard**. Frames appear as stick figures right away, then AI sketches replace them one by one. Click a frame to edit the shot, ↻ redraws it. "Change something…" re-plans with your note and keeps the sketches that didn't change. **Shoot day** has the filming order and checklists, **Script** is the table to read from, **Results** is where you type the numbers after posting.
+- **What works for you:** a profile learned from your own videos: every Labs video (what was actually said in the edit, its length) and every post with its numbers. Results are judged against *your* account's usual views (the median of your recent posts), so "2.3×" means the same for a small account and a big one. It lists your winning formats, what you can film (people, places, events), your voice, what fell flat and what to test, and every point links to the videos it rests on. It updates itself when new results come in. **Your notes** at the bottom are yours: rules the engine reads first and never rewrites.
+- **New ideas:** pick how many, a topic if you like, and the mix on the **Remix ↔ Experiment** slider. A remix keeps what made one of your winners work and changes the angle; an experiment borrows a format from a saved reference. Each idea has a hook, a short list of shots you can film, and what it builds on. Claude in the chat writes the best ones; the local model works offline.
+- **Make this video →** turns an idea into a video in the editor, with the idea as its brief. Once that video is posted, the idea shows how it did ("1.8× your usual"), and the profile learns from it. 👍 / 👎 are taste: they steer the next batch, results steer the profile.
+- **Inspiration:** paste TikTok / Instagram / YouTube links or drop screen recordings. Each one is downloaded, transcribed and broken down: hook, format, structure, why it works, how to use it for your brand. Experiments borrow from these.
 
 **Videos**
-- All your videos as posters, filtered by All · Waiting for you · In progress · Posted. **＋ New video**: title, what it's about, drop the footage. Then tell Claude "Work on video project &lt;id&gt;". A plan's **Send to editing** creates a video with the plan as its brief.
+- All your videos as posters, filtered by All · In progress · Posted. **＋ New video**: title, what it's about, drop the footage. Then tell Claude "Work on video project &lt;id&gt;". An idea's **Make this video** does the same with the idea as the brief.
 - Open a video and switch between **Preview** (the monitor: watch the live preview, answer Claude's questions about music, B-roll and endings as renders of your real video, leave timestamped notes) and **Edit** (the timeline: rearrange clips, camera shots, graphics, sounds and music yourself, then press **Hand to Claude**; Claude respects what you touched).
 - **Posted:** a video counts as done once it has the link to its post: paste it on the video's page (Instagram, TikTok, YouTube…), or let Labs match it.
-- **Results:** connect a Business or Creator Instagram account (the page walks you through getting a token from Meta; it's kept in the workspace's `.env`). Labs reads every post's views, watch time, likes, comments, shares and saves every 6 hours, links each post to its video, shows the numbers on the posters and video pages, and feeds them to the idea engine. It only reads: it never posts.
+- **Results:** connect a Business or Creator Instagram account (the page walks you through getting a token from Meta; it's kept in the workspace's `.env`). Labs reads every post's views, watch time, likes, comments, shares and saves every 6 hours, links each post to its video, shows the numbers on the posters and video pages, and the Ideas tab learns from them. It only reads: it never posts.
 - A badge on the tab counts the questions Claude is waiting on.
 
 ## Workspaces
@@ -59,7 +61,7 @@ my-brand/
     theme.json          colors, caption style, logo paths
     vocabulary.json     words transcription gets wrong, and their fixes
     assets/             logos, app screenshots, mockups
-  plans/ inspiration/ memory/ projects/          made by the app
+  inspiration/ memory/ projects/          made by the app (memory/profile.md: what works for you)
 ```
 
 Footage (raw clips, renders, the asset library) lives in the workspace's footage folder, not in git.
@@ -70,7 +72,7 @@ npm run workspace -- new ~/my-brand --name "My Brand"
 npm run workspace -- use ~/my-brand        # writes LAB_WORKSPACE to .env
 ```
 
-Start from `examples/workspace` (a fictional studio app called Planly): edit `workspace.json`, `brand/context.md` and `brand/theme.json`, swap the logos in `brand/assets/`. Put the workspace in its own private git repo if you want history for your plans and projects.
+Start from `examples/workspace` (a fictional studio app called Planly): edit `workspace.json`, `brand/context.md` and `brand/theme.json`, swap the logos in `brand/assets/`. Put the workspace in its own private git repo if you want history for your ideas and projects.
 
 **Language:** the workspace's `language` sets the UI and everything the AI writes. Switch it with **БГ / EN** in the header. English and Bulgarian are built in; adding a language means one dictionary file per part (see `CLAUDE.md`).
 
@@ -78,8 +80,7 @@ Start from `examples/workspace` (a fictional studio app called Planly): edit `wo
 
 | Job | Default (free, local) | Options |
 |---|---|---|
-| Planning, ideas, breakdowns | Ollama, best model you've pulled | Claude API: `ANTHROPIC_API_KEY` in `.env` |
-| Sketches | Pollinations (free online) or built-in stick figures | Local: `npm run setup -- images` (mflux + Z-Image Turbo) · Draw Things / A1111 · fal.ai (`FAL_KEY`) |
+| Ideas, your profile, breakdowns | Ollama, best model you've pulled | Claude in the chat (best) · Claude API: `ANTHROPIC_API_KEY` in `.env` |
 | Transcription, breakdowns | yt-dlp + ffmpeg + mlx-whisper + the local vision model | Instagram usually needs `INSTA_COOKIES_BROWSER=chrome` |
 | Editing | Remotion renderer, ffmpeg, rule-based director | Gemini (`GEMINI_API_KEY`) watches footage and reviews cuts · Higgsfield for 3D elements |
 
@@ -89,8 +90,8 @@ See `.env.example` for every setting.
 
 Open this repo in Claude Code and say:
 
-- **"Work on content plan &lt;id&gt;"**: Claude rewrites the plan and redraws the changed frames while you watch.
-- **"Write the ideas I asked for"** (after picking *Claude in the chat* on the Ideas tab): Claude writes the batch from your memory and brand file.
+- **"Come up with the ideas from labs"** (after picking *Claude in the chat* on the Ideas tab and pressing *Come up with ideas*): Claude writes the batch from your profile, your results and your saved references.
+- **"Update what works for me in labs"** (after *Learn again* with Claude in the chat): Claude reads your videos and results and rewrites your profile.
 - **"Work on video project &lt;id&gt;"**: Claude edits the video and asks you the taste calls in the monitor.
 
 The rules Claude follows are in `CLAUDE.md` and `editor/CLAUDE.md`; your workspace's `CLAUDE.md` is added on top.
@@ -98,10 +99,10 @@ The rules Claude follows are in `CLAUDE.md` and `editor/CLAUDE.md`; your workspa
 ## Commands
 
 ```bash
-npm run labs                 # planning (:4500) + editor (:4400); open :4500
-npm run setup                # install the local tools (safe to re-run) · setup -- images: local image model
+npm run labs                 # ideas (:4500) + editor (:4400); open :4500
+npm run setup                # install the local tools (safe to re-run)
 npm run doctor               # what's ready on this machine and in the workspace
-npm run plan                 # planner CLI (lists commands): new, show, draw, ideas, vote, inspo…
+npm run plan                 # ideas CLI (lists commands): evidence, profile, learn, ideas, make, inspo…
 npm run edit                 # editor CLI (lists commands): start, ingest, autocut, check, render…
 npm run studio               # Remotion Studio (design system gallery)
 npm run typecheck
@@ -116,8 +117,8 @@ npm run check:private        # run before every commit (see below)
 
 | Path | What |
 |---|---|
-| `app/`, `scripts/server.ts` | planner UI and its API (:4500) |
-| `src/` | planner engine: storyboard, ideas, memory, inspiration, image providers, LLM |
+| `app/`, `scripts/server.ts` | the Ideas UI and its API (:4500) |
+| `src/` | the idea engine: evidence (your videos + results), profile, ideas, inspiration, LLM |
 | `editor/` | video editor: Remotion compositions (`src/`), monitor + timeline UI (`dashboard/`), CLI (`scripts/`), design tokens (`brand/`) |
 | `shared/` | workspace loading and Node translations |
 | `examples/workspace/` | the example brand |

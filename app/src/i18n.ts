@@ -3,9 +3,9 @@
  * default Record<English, translation>; every file in that folder is picked up automatically).
  * The language comes from the workspace (GET /api/workspace) and is set once before the first render.
  *
- *   t("Make storyboard")                       → "Направи сториборд" when the workspace is Bulgarian
- *   t("{n} shots", { n: 6 })                   → placeholders in {braces}
- *   t(n === 1 ? "{n} shot" : "{n} shots", { n })  plurals: pick the English form, both get translated
+ *   t("Make this video →")                     → "Направи това видео →" when the workspace is Bulgarian
+ *   t("{n} videos", { n: 6 })                  → placeholders in {braces}
+ *   t(n === 1 ? "{n} idea" : "{n} ideas", { n })  plurals: pick the English form, both get translated
  *   t("Edit|tab")                              → "Edit": text after "|" is context, for words that
  *                                                translate differently (the Edit tab vs an Edit button)
  */

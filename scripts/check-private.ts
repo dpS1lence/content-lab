@@ -3,7 +3,7 @@
  *   - the active workspace's brand name / URL (unless it's the example workspace)
  *   - your home folder path, user name, git e-mail
  *   - API keys and tokens
- *   - media files (footage, renders, sketches) and anything over 2 MB
+ *   - media files (footage, renders, images) and anything over 2 MB
  * Add extra words (customer names, places) to .private-words in the repo root (one per line, gitignored).
  * Run it before every commit; it scans tracked files plus new files git doesn't ignore.
  */

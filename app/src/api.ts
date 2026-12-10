@@ -1,19 +1,31 @@
-import type { Idea, IdeaRequest, Inspo, Plan, Shot } from "../../src/types.ts";
+import type { Idea, IdeaRequest, Inspo } from "../../src/types.ts";
 import { locale, t } from "./i18n";
 
-export type { Idea, IdeaRequest, Inspo, Plan, Shot };
-export type PlanSummary = { id: string; title: string; status: string; funnel: string; updated: string; logline: string; shots: number; cover: string | null; score: number | null };
-export type Job = { planId: string; shotId: string; provider: string; state: "queued" | "drawing" };
-export type PlanDetail = { plan: Plan; jobs: Job[]; order: { location: string; seconds: number; shots: { shot: Shot; n: number }[] }[]; markdown: string };
+export type { Idea, IdeaRequest, Inspo };
 export type Status = {
   llm: { provider: string; model: string | null; ok: boolean; hint?: string };
-  images: Record<string, { ok: boolean; label: string; cost: string; hint?: string }>;
-  auto: string;
   tools: { ytdlp: boolean; ffmpeg: boolean; whisper: boolean };
-  styles: Record<string, string>;
-  memory: { plans: number; videoLab: number; inspo: number; ideas: number; votes: number; posted: number };
+  memory: { videos: number; results: number; winners: number; refs: number; ideas: number; votes: number };
 };
 export type LogLine = { at: string; text: string; kind?: "done" | "warn" | "work"; ref?: string };
+/** What an idea builds on, and what became of it. */
+export type Basis = { ref: string; kind: "video" | "reference" | "unknown"; title: string | null; x: number | null; url: string | null };
+export type IdeaView = Idea & {
+  result: { posted: boolean; views: number | null; x: number | null; verdict: string | null; url: string | null } | null;
+  basis: Basis[];
+};
+export type Ref = { title: string; x: number | null; url: string | null };
+export type Profile = {
+  md: string;
+  notes: string;
+  state: { exists: boolean; builtAt: string | null; stale: boolean };
+  baseline: { views: number; watchPct?: number; posts: number; since: string } | null;
+  account: { username: string; followers?: number } | null;
+  videos: number;
+  results: number;
+  winners: { ref: string; title: string; x: number; views: number; url?: string }[];
+  refs: Record<string, Ref>;
+};
 
 const req = async <T,>(url: string, init?: RequestInit): Promise<T> => {
   const r = await fetch(url, { headers: { "content-type": "application/json" }, ...init });
@@ -27,30 +39,22 @@ const post = <T,>(url: string, b: unknown = {}) => req<T>(url, { method: "POST",
 export const api = {
   status: () => req<Status>("/api/status"),
   activity: () => req<LogLine[]>("/api/activity"),
-  plans: () => req<PlanSummary[]>("/api/plans"),
-  plan: (id: string) => req<PlanDetail>(`/api/plans/${enc(id)}`),
-  createPlan: (b: { idea: string; draw?: string; style?: string; funnel?: string }) => post<Plan>("/api/plans", b),
-  savePlan: (p: Plan) => req<Plan>(`/api/plans/${enc(p.id)}`, { method: "PUT", body: JSON.stringify(p) }),
-  deletePlan: (id: string) => req(`/api/plans/${enc(id)}`, { method: "DELETE" }),
-  revise: (id: string, note: string, draw?: string, style?: string) => post<Plan>(`/api/plans/${enc(id)}/revise`, { note, draw, style }),
-  draw: (id: string, b: { shotIds?: string[]; provider?: string; style?: string }) => post<{ provider: string; queued: number }>(`/api/plans/${enc(id)}/draw`, b),
-  addShot: (id: string, after?: number) => post<Plan>(`/api/plans/${enc(id)}/shots`, { after }),
   /** БГ / EN: the workspace's language. `restarting`: the servers restart in it (reload once they answer). */
   setLanguage: (language: "en" | "bg") => post<{ language: string; restarting: boolean }>("/api/workspace/language", { language }),
   videoLab: () => req<{ url: string; ok: boolean; installed: boolean; waiting?: number }>("/api/video-lab"),
   startVideoLab: () => post<{ url: string; ok: boolean; installed: boolean }>("/api/video-lab/start"),
-  toVideoLab: (id: string) => post<{ id: string; url: string }>(`/api/plans/${enc(id)}/video-lab`),
 
-  ideas: () => req<Idea[]>("/api/ideas"),
+  profile: () => req<Profile>("/api/profile"),
+  learn: (engine: "local" | "claude") => post<{ md: string } | { request: IdeaRequest }>("/api/profile", { engine }),
+  saveNotes: (notes: string) => req("/api/profile", { method: "PUT", body: JSON.stringify({ notes }) }),
+
+  ideas: () => req<IdeaView[]>("/api/ideas"),
   generate: (b: { count: number; topic?: string; funnel?: string; wild?: number; engine?: "local" | "claude" }) => post<Idea[] | { request: IdeaRequest }>("/api/ideas/generate", b),
   requests: () => req<IdeaRequest[]>("/api/ideas/requests"),
   cancelRequest: (id: string) => req(`/api/ideas/requests/${enc(id)}`, { method: "DELETE" }),
   vote: (id: string, v: 1 | -1 | 0) => post<Idea>(`/api/ideas/${enc(id)}/vote`, { v }),
   removeIdea: (id: string) => req(`/api/ideas/${enc(id)}`, { method: "DELETE" }),
-  planIdea: (id: string, draw?: string, style?: string) => post<Plan>(`/api/ideas/${enc(id)}/plan`, { draw, style }),
-  learnings: () => req<{ md: string }>("/api/learnings"),
-  saveLearnings: (md: string) => req("/api/learnings", { method: "PUT", body: JSON.stringify({ md }) }),
-  learn: () => post<{ md: string }>("/api/learnings"),
+  makeVideo: (id: string) => post<{ id: string }>(`/api/ideas/${enc(id)}/video`),
 
   inspo: () => req<Inspo[]>("/api/inspo"),
   addInspo: (urls: string, note: string) => post<Inspo[]>("/api/inspo", { urls, note }),
@@ -62,7 +66,7 @@ export const api = {
   ideasFromInspo: (id: string) => post<Idea[]>(`/api/inspo/${enc(id)}/ideas`),
 };
 
-/** Live updates: the server pings whenever plans/inspiration/memory change (UI, CLI or Claude). */
+/** Live updates: the server pings whenever inspiration or memory change (UI, CLI, the editor or Claude). */
 export const subscribe = (onChange: () => void, onStatus: (live: boolean) => void) => {
   const es = new EventSource("/api/events");
   es.addEventListener("change", onChange);
@@ -71,7 +75,6 @@ export const subscribe = (onChange: () => void, onStatus: (live: boolean) => voi
   return () => es.close();
 };
 
-export const frameUrl = (planId: string, file?: string) => (file ? `/frames/${enc(planId)}/${enc(file)}` : "");
 export const inspoUrl = (id: string, file?: string) => (file ? `/inspo-files/${enc(id)}/${enc(file)}` : "");
 
 export const store = {
@@ -98,3 +101,8 @@ export const ago = (iso: string) => {
   if (s < 86400) return t("{n} h ago", { n: Math.floor(s / 3600) });
   return new Date(iso).toLocaleDateString(locale());
 };
+
+/** 21690 → "21.7k" in the workspace's locale. */
+export const compact = (n: number) => new Intl.NumberFormat(locale(), { notation: "compact", maximumFractionDigits: 1 }).format(n);
+/** 2.3 → "2.3×" with the locale's decimal sign. */
+export const times = (x: number) => `${new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(x)}×`;

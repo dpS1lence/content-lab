@@ -1,36 +1,30 @@
 /**
- * Content Lab CLI (what Claude uses; you can too).  npm run plan -- <command>
+ * Labs CLI for the Ideas half (what Claude uses; you can too).  npm run plan -- <command>
  *
- *   status                                   models, sketch providers, memory size
- *   list                                     all plans
- *   new "<idea>" [--title T] [--funnel tofu|mofu|bofu] [--draw auto|none|sketch|pollinations|mflux|a1111|fal] [--style pencil|marker|comic|photo]
- *   show <id>                                plan as a shot list (markdown)
- *   revise <id> "<change>"                   re-plan with a note, keeps unchanged sketches
- *   draw <id> [--shots s1,s2] [--provider P] [--style S]
- *   frame <id> <shotId> <image>              attach an image you made elsewhere as a shot's frame
+ *   status                                   text model, tools, memory size
+ *   evidence                                 every video and post, judged against the account's usual numbers
+ *   profile                                  what works for you (memory/profile.md)
+ *   learn                                    rebuild the profile with the local model / Claude API
+ *   claude-profile                           (for Claude) everything the profile is learned from + the JSON shape
+ *   set-profile <file.json> [--request ID]   (for Claude) write the profile you made; keeps "Your notes"
  *   ideas [--n 6] [--topic "…"] [--funnel F] [--wild 0.3]
- *   claude-ideas [--topic "…"]               (for Claude) the open idea request + everything the engine remembers
+ *   claude-ideas [--topic "…"]               (for Claude) the open request + profile + evidence + the JSON shape
  *   add-ideas <file.json> [--request ID]     (for Claude) add ideas you wrote; answers the open request
  *   vote <ideaId> up|down|clear
- *   learn                                    rewrite memory/learnings.md from all data
+ *   make <ideaId>                            turn an idea into a video in the editor
  *   inspo add <url> [--note "…"]             save + analyse a TikTok/Instagram/YouTube link
  *   inspo list | inspo show <id>
- *   stats <id> --views N [--likes N --comments N --shares N --saves N --follows N --watch PCT --hold PCT --url U --note "…"]
  *   log "<text>" [--kind done|warn|work]     narrate in the app's activity feed
  */
 import fsp from "node:fs/promises";
-import path from "node:path";
-import { planMarkdown } from "../src/export.ts";
-import { addIdeas, generateIdeas, learn, vote } from "../src/ideas.ts";
-import { drained, providerStatus, queueDraw, sketchMissing, type Provider } from "../src/images/index.ts";
+import { addIdeas, answerRequest, generateIdeas, IDEA_TASK, ideaInput, makeVideo, vote } from "../src/ideas.ts";
 import { addInspo, analyze, analyzed } from "../src/inspo.ts";
 import { llmStatus } from "../src/llm.ts";
-import { gatherMemory } from "../src/memory.ts";
+import { gatherEvidence, itemLine } from "../src/evidence.ts";
 import { brandContext, playbook } from "../src/knowledge.ts";
-import { framesDir, listInspo, listPlans, loadIdeas, loadInspo, loadPlan, loadRequests, log, now, savePlan } from "../src/store.ts";
-import { revise, storyboard } from "../src/storyboard.ts";
-import type { Stats } from "../src/types.ts";
-import { LANG_NAME, config } from "../shared/workspace.ts";
+import { PROFILE_TASK, buildProfile, profileInput, readProfile, writeProfile, type ProfileParts } from "../src/profile.ts";
+import { listInspo, loadIdeas, loadInspo, loadRequests, log } from "../src/store.ts";
+import { LANG_NAME } from "../shared/workspace.ts";
 
 const argv = process.argv.slice(2);
 const flag = (name: string) => {
@@ -38,58 +32,57 @@ const flag = (name: string) => {
   return i >= 0 ? argv[i + 1] : undefined;
 };
 const positional = argv.filter((a, i) => !a.startsWith("--") && !argv[i - 1]?.startsWith("--"));
-const [cmd, a1, a2, a3] = positional;
+const [cmd, a1, a2] = positional;
 
-const drawAndWait = async (id: string, provider?: string, style?: string, shotIds?: string[]) => {
-  if (provider === "none") return;
-  const { provider: p, queued } = await queueDraw(id, { provider: (provider as Provider) ?? "auto", style, shotIds });
-  console.log(`Drawing ${queued} frames with ${p}…`);
-  await drained(id);
-};
+const openRequest = async (kind: "ideas" | "profile") => [...(await loadRequests())].reverse().find((r) => r.status === "pending" && (r.kind ?? "ideas") === kind);
+
+const IDEA_SHAPE = `[{"title":"…","hook":"…","concept":"…","shots":["…","…","…"],"funnel":"tofu|mofu|bofu","format":"…","effort":"low|medium|high","bet":"proven|experiment","inspiredBy":["video:<id>","post:<id>","<reference id>"],"why":"…"}]`;
+const PROFILE_SHAPE = `{"works":["… [video:…]"],"formats":["…"],"canFilm":["…"],"voice":["…"],"avoid":["…"],"test":["…"]}`;
 
 const main = async () => {
   switch (cmd) {
     case "status": {
-      console.log(JSON.stringify({ llm: await llmStatus(), images: await providerStatus(), memory: (await gatherMemory()).counts }, null, 2));
+      const ev = await gatherEvidence();
+      const ideas = await loadIdeas();
+      console.log(JSON.stringify({ llm: await llmStatus(), videos: ev.items.length, results: ev.ranked.length, baseline: ev.baseline, winners: ev.winners.length, flops: ev.flops.length, refs: (await listInspo()).length, ideas: ideas.length, votes: ideas.filter((i) => i.vote).length }, null, 2));
       break;
     }
-    case "list":
-      for (const p of await listPlans()) console.log(`${p.id}\t${p.status}\t${p.funnel}\t${p.shots.length} shots\t${p.title}`);
-      break;
-    case "new": {
-      if (!a1) throw new Error('Usage: new "<idea>"');
-      const p = await sketchMissing(await storyboard(a1, { title: flag("title"), funnel: flag("funnel") }));
-      console.log(`Created ${p.id}`);
-      await drawAndWait(p.id, flag("draw"), flag("style"));
-      console.log(planMarkdown(await loadPlan(p.id)));
+    case "evidence": {
+      const ev = await gatherEvidence();
+      console.log(ev.baseline ? `Usual: ${ev.baseline.views} views${ev.baseline.watchPct != null ? `, ${ev.baseline.watchPct}% watched` : ""} (median of ${ev.baseline.posts} posts since ${ev.baseline.since.slice(0, 10)})\n` : "No baseline yet (fewer than 3 posted videos with numbers).\n");
+      for (const i of ev.items) console.log(itemLine(i, 160));
       break;
     }
-    case "show":
-      console.log(planMarkdown(await loadPlan(a1)));
-      console.log(`\nShot ids: ${(await loadPlan(a1)).shots.map((s, i) => `${i + 1}=${s.id}`).join(" ")}`);
+    case "profile":
+      console.log((await readProfile()) || "(no profile yet: run learn, or claude-profile)");
       break;
-    case "revise": {
-      const p = await sketchMissing(await revise(a1, a2));
-      const fresh = p.shots.filter((s) => !s.frames.some((f) => f.provider !== "sketch")).map((s) => s.id);
-      if (fresh.length) await drawAndWait(p.id, flag("draw"), flag("style"), fresh);
-      console.log(planMarkdown(await loadPlan(p.id)));
+    case "learn":
+      console.log(await buildProfile());
+      break;
+    case "claude-profile": {
+      const req = await openRequest("profile");
+      console.log(`# Open request
+${req ? JSON.stringify(req, null, 2) : "(none: the user asked in the chat directly)"}
+
+${await profileInput()}
+
+# Task
+${PROFILE_TASK()}
+
+Save it as JSON and run: npm run plan -- set-profile <file.json>${req ? ` --request ${req.id}` : ""}
+# JSON shape
+${PROFILE_SHAPE}
+
+# Current profile (keep what still holds; "Your notes" are kept automatically)
+${(await readProfile()) || "(none yet)"}`);
       break;
     }
-    case "draw":
-      await drawAndWait(a1, flag("provider"), flag("style"), flag("shots")?.split(","));
-      console.log("Done.");
-      break;
-    case "frame": {
-      const p = await loadPlan(a1);
-      const s = p.shots.find((x) => x.id === a2) ?? p.shots[Number(a2) - 1];
-      if (!s) throw new Error("No such shot (use the id or the 1-based number)");
-      await fsp.mkdir(framesDir(p.id), { recursive: true });
-      const name = `${s.id}-import-${Date.now().toString(36)}${path.extname(a3)}`;
-      await fsp.copyFile(a3, path.join(framesDir(p.id), name));
-      s.frames.push({ file: name, provider: "import", prompt: flag("prompt") ?? "", created: now() });
-      s.pick = name;
-      await savePlan(p);
-      console.log(`Attached ${name} to shot ${p.shots.indexOf(s) + 1}`);
+    case "set-profile": {
+      if (!a1) throw new Error("Usage: set-profile <file.json>");
+      const parts = JSON.parse(await fsp.readFile(a1, "utf8")) as Partial<ProfileParts>;
+      console.log(await writeProfile(parts, flag("engine") ?? "Claude"));
+      await answerRequest("profile", flag("request"));
+      await log("Claude updated what works for you", "done");
       break;
     }
     case "ideas": {
@@ -98,47 +91,35 @@ const main = async () => {
       break;
     }
     case "claude-ideas": {
-      const req = [...(await loadRequests())].reverse().find((r) => r.status === "pending");
+      const profileReq = await openRequest("profile");
+      if (profileReq && !(await openRequest("ideas"))) {
+        console.log("The open request is to update the profile, not ideas: run `npm run plan -- claude-profile`.");
+        break;
+      }
+      const req = await openRequest("ideas");
       const topic = flag("topic") ?? req?.topic ?? "";
-      const { sections: m, counts } = await gatherMemory(topic);
-      const ideas = await loadIdeas();
+      const count = req?.count ?? 6;
       console.log(`# Open request
-${req ? JSON.stringify(req, null, 2) : "(none: the user asked in the chat directly; default to 6 ideas, mixed funnel, wild 0.3)"}
-Write ${req?.count ?? 6} ideas${topic ? ` about: ${topic}` : ""}${req?.funnel ? `, funnel ${req.funnel}` : ", mixed funnel (mostly tofu)"}; about ${Math.round((req?.count ?? 6) * (req?.wild ?? 0.3))} of them bet "experiment", the rest "proven".
+${req ? JSON.stringify(req, null, 2) : "(none: the user asked in the chat directly; default to 6 ideas, wild 0.3)"}
 
-# Rules
-- Every field in ${LANG_NAME}. Every idea is for ${config.brand.name} and uses only real features/prices/offers from the brand file.
-- Filmable by 1-3 people with a phone in one afternoon. A situation with a twist, not a topic.
-- "hook" = what we literally see and hear in seconds 0-2. "why" cites the evidence below (learning, liked idea, saved reference id).
-- Don't repeat used titles. Lean towards LIKED, away from DISLIKED.
+${await ideaInput(topic)}
 
-# JSON shape for add-ideas (array)
-[{"title":"…","hook":"…","concept":"…","grabber":"…","funnel":"tofu|mofu|bofu","format":"…","effort":"low|medium|high","why":"…","bet":"proven|experiment","inspiredBy":["<inspo or plan id>"]}]
-
-# Memory (${counts.plans + counts.videoLab} videos, ${counts.posted} with numbers, ${counts.votes} votes, ${counts.inspo} references, ${ideas.length} ideas so far)
-## Learnings
-${m.learnings}
-## Performance
-${m.performance}
-## Past work
-${m.pastWork}
-## Liked
-${m.liked}
-## Disliked
-${m.disliked}
-## Saved references
-${m.inspiration}
-## Used titles
-${m.used}
-
-# Brand
+# Brand file
 ${await brandContext()}
 
 # Playbook
-${await playbook()}`);
+${await playbook()}
+
+# Task
+${IDEA_TASK({ count, topic: topic || undefined, funnel: req?.funnel, wild: req?.wild ?? 0.3 })}
+
+Every field in ${LANG_NAME}. Save the ideas as JSON and run: npm run plan -- add-ideas <file.json>${req ? ` --request ${req.id}` : ""}
+# JSON shape (array)
+${IDEA_SHAPE}`);
       break;
     }
     case "add-ideas": {
+      if (!a1) throw new Error("Usage: add-ideas <file.json>");
       const raw = JSON.parse(await fsp.readFile(a1, "utf8"));
       const xs = await addIdeas(Array.isArray(raw) ? raw : raw.ideas, flag("engine") ?? "claude", flag("request"));
       for (const x of xs) console.log(`+ [${x.id}] ${x.title}`);
@@ -148,9 +129,11 @@ ${await playbook()}`);
       await vote(a1, a2 === "up" ? 1 : a2 === "down" ? -1 : 0);
       console.log("Saved.");
       break;
-    case "learn":
-      console.log(await learn());
+    case "make": {
+      const v = await makeVideo(a1);
+      console.log(`Video ${v.id}: http://localhost:4500/#/video/v/${v.id}`);
       break;
+    }
     case "inspo": {
       if (a1 === "add") {
         const x = await addInspo({ url: a2, note: flag("note") });
@@ -159,21 +142,6 @@ ${await playbook()}`);
         console.log(JSON.stringify(await loadInspo(x.id), null, 2));
       } else if (a1 === "show") console.log(JSON.stringify(await loadInspo(a2), null, 2));
       else for (const x of await listInspo()) console.log(`${x.id}\t${x.status}\t${x.platform}\t${x.breakdown?.format ?? x.caption?.slice(0, 60) ?? ""}`);
-      break;
-    }
-    case "stats": {
-      const p = await loadPlan(a1);
-      const n = (k: string) => (flag(k) !== undefined ? Number(flag(k)) : undefined);
-      const s: Stats = { ...p.stats, postedAt: p.stats?.postedAt ?? now() };
-      const set = { views: n("views"), likes: n("likes"), comments: n("comments"), shares: n("shares"), saves: n("saves"), follows: n("follows"), avgWatchPct: n("watch"), hold3sPct: n("hold") };
-      for (const [k, v] of Object.entries(set)) if (v !== undefined) (s as Record<string, unknown>)[k] = v;
-      if (flag("url")) s.url = flag("url");
-      if (flag("note")) s.note = flag("note");
-      p.stats = s;
-      p.status = "posted";
-      await savePlan(p);
-      await log(`Results saved for ${p.title}`, "done", p.id);
-      console.log(JSON.stringify(s, null, 2));
       break;
     }
     case "log":

@@ -1,5 +1,6 @@
 /**
- * Content Lab: ideas → storyboards → shoot plans.
+ * Labs, the Ideas half: what works for you (profile), ideas built on it, saved references. "Make this" hands an
+ * idea to the editor (editor/, the Videos half) as a new video.
  *   npm run lab   →  http://localhost:4500
  */
 import fs from "node:fs";
@@ -8,36 +9,12 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { createServer as createVite } from "vite";
-import { planMarkdown, sendToVideoLab } from "../src/export.ts";
-import { cancelRequest, generateIdeas, learn, removeIdea, requestIdeas, vote } from "../src/ideas.ts";
-import { autoProvider, jobs, providerStatus, queueDraw, sketchMissing, type Provider } from "../src/images/index.ts";
+import { cancelRequest, generateIdeas, ideaResults, makeVideo, removeIdea, requestIdeas, vote } from "../src/ideas.ts";
 import { addInspo, analyze, toolStatus } from "../src/inspo.ts";
-import { SKETCH_STYLES } from "../src/knowledge.ts";
 import { llmStatus } from "../src/llm.ts";
-import { gatherMemory, performance } from "../src/memory.ts";
-import {
-  INSPO,
-  LEARNINGS_FILE,
-  MEMORY,
-  PLANS,
-  REPO,
-  framesDir,
-  inspoDir,
-  listInspo,
-  listPlans,
-  loadIdeas,
-  loadRequests,
-  loadInspo,
-  loadPlan,
-  log,
-  readLog,
-  readText,
-  saveIdeas,
-  saveInspo,
-  savePlan,
-} from "../src/store.ts";
-import { blankShot, revise, shootOrder, storyboard } from "../src/storyboard.ts";
-import type { Plan } from "../src/types.ts";
+import { gatherEvidence } from "../src/evidence.ts";
+import { autoProfile, buildProfile, profileNotes, profileState, readProfile, requestProfile, saveProfileNotes } from "../src/profile.ts";
+import { INSPO, MEMORY, REPO, inspoDir, listInspo, loadIdeas, loadRequests, loadInspo, log, readLog, saveInspo } from "../src/store.ts";
 import { publicConfig, saveLanguage } from "../shared/workspace.ts";
 import { startVideoLab, videoLabStatus } from "../src/videolab.ts";
 import { t } from "../shared/i18n.ts";
@@ -68,32 +45,23 @@ const trash = async (root: string, id: string) => {
   await fsp.rename(path.join(root, id), dest);
 };
 
-const planSummary = (p: Plan) => {
-  const cover = p.shots.find((s) => s.pick && !s.pick.endsWith(".svg"))?.pick ?? p.shots[0]?.pick;
+/** How big the engine's memory is, for the Ideas page. */
+const counts = async () => {
+  const [ev, refs, ideas] = await Promise.all([gatherEvidence(), listInspo(), loadIdeas()]);
   return {
-    id: p.id,
-    title: p.title,
-    status: p.status,
-    funnel: p.funnel,
-    updated: p.updated,
-    logline: p.logline,
-    shots: p.shots.length,
-    cover: cover ? `/frames/${p.id}/${cover}` : null,
-    score: performance(p.stats),
+    videos: ev.items.length,
+    results: ev.ranked.length,
+    winners: ev.winners.length,
+    refs: refs.filter((x) => x.breakdown).length,
+    ideas: ideas.length,
+    votes: ideas.filter((i) => i.vote).length,
   };
-};
-
-const newPlan = async (b: Record<string, any>) => {
-  const plan = await storyboard(String(b.idea), { title: b.title, funnel: b.funnel, extra: b.extra, source: b.source });
-  await sketchMissing(plan);
-  if (b.draw !== "none") await queueDraw(plan.id, { provider: (b.draw as Provider) ?? "auto", style: b.style ?? "pencil" });
-  return loadPlan(plan.id);
 };
 
 const api = async (req: IncomingMessage, res: ServerResponse, url: URL) => {
   const [r0, id, r2, r3, r4] = url.pathname.split("/").filter(Boolean).slice(1).map(decodeURIComponent);
   const m = req.method ?? "GET";
-  // ids map to folders: never let one climb out of plans/ or inspiration/
+  // ids map to folders: never let one climb out of inspiration/
   if (id && (!/^[\w.\-]+$/.test(id) || id.startsWith("."))) return json(res, 400, { error: t("Invalid id") });
 
   if (r0 === "events") return events(req, res);
@@ -110,8 +78,8 @@ const api = async (req: IncomingMessage, res: ServerResponse, url: URL) => {
     return;
   }
   if (r0 === "status") {
-    const [llm, images, mem] = await Promise.all([llmStatus(), providerStatus(), gatherMemory()]);
-    return json(res, 200, { llm, images, auto: await autoProvider(), tools: toolStatus(), styles: Object.fromEntries(Object.entries(SKETCH_STYLES).map(([k, v]) => [k, t(v.label)])), memory: mem.counts });
+    const [llm, memory] = await Promise.all([llmStatus(), counts()]);
+    return json(res, 200, { llm, tools: toolStatus(), memory });
   }
   if (r0 === "activity") return json(res, 200, (await readLog()).slice(0, 40));
 
@@ -122,65 +90,31 @@ const api = async (req: IncomingMessage, res: ServerResponse, url: URL) => {
     return json(res, 200, await videoLabStatus());
   }
 
-  // ── Plans ──
-  if (r0 === "plans") {
-    if (!id && m === "GET") return json(res, 200, (await listPlans()).map(planSummary));
-    if (!id && m === "POST") {
-      const b = await body(req);
-      if (!String(b.idea ?? "").trim()) return json(res, 400, { error: t("Describe the idea first") });
-      return json(res, 201, await newPlan(b));
+  // ── What works for you ──
+  if (r0 === "profile") {
+    if (m === "GET") {
+      const ev = await gatherEvidence();
+      const md = await readProfile();
+      const top = (xs: typeof ev.ranked) => xs.slice(0, 3).map((i) => ({ ref: i.ref, title: i.title, x: i.x, views: i.views, url: i.url }));
+      // Every [ref] the profile cites, so the page can show what it rests on.
+      const refs = Object.fromEntries(ev.items.map((i) => [i.ref, { title: i.title, x: i.x ?? null, url: i.url ?? null }]));
+      for (const x of await listInspo()) refs[x.id] = { title: x.breakdown?.format ?? x.caption?.slice(0, 60) ?? x.id, x: null, url: x.url ?? null };
+      return json(res, 200, { md, notes: profileNotes(md), state: await profileState(ev), baseline: ev.baseline, account: ev.account, videos: ev.items.length, results: ev.ranked.length, winners: top(ev.winners), refs });
     }
-    if (id && !r2 && m === "GET") {
-      const p = await loadPlan(id);
-      return json(res, 200, { plan: p, jobs: jobs.filter((j) => j.planId === id), order: shootOrder(p), markdown: planMarkdown(p) });
-    }
-    if (id && !r2 && m === "PUT") {
-      const b = (await body(req)) as Plan;
-      const cur = await loadPlan(id);
-      const newStats = b.stats?.views && JSON.stringify(b.stats) !== JSON.stringify(cur.stats);
-      const saved = await savePlan({ ...b, id });
-      if (newStats) {
-        await log(t("Results for “{title}” saved: learning from them", { title: cur.title }), "done", id);
-        void learn().catch((e) => log(t("Learning failed: {error}", { error: (e as Error).message }), "warn"));
-      }
-      return json(res, 200, saved);
-    }
-    if (id && !r2 && m === "DELETE") {
-      await trash(PLANS, id);
-      await log(t("Moved {id} to plans/.trash", { id }), undefined, id);
+    if (m === "PUT") {
+      await saveProfileNotes(String((await body(req)).notes ?? ""));
       return json(res, 200, { ok: true });
     }
-    if (r2 === "revise" && m === "POST") {
+    if (m === "POST") {
       const b = await body(req);
-      const p = await sketchMissing(await revise(id, String(b.note)));
-      const fresh = p.shots.filter((s) => !s.frames.some((f) => f.provider !== "sketch")).map((s) => s.id);
-      if (fresh.length && b.draw !== "none") await queueDraw(id, { shotIds: fresh, provider: b.draw ?? "auto", style: b.style });
-      return json(res, 200, p);
-    }
-    if (r2 === "draw" && m === "POST") {
-      const b = await body(req);
-      return json(res, 200, await queueDraw(id, { shotIds: b.shotIds, provider: b.provider ?? "auto", style: b.style }));
-    }
-    if (r2 === "shots" && !r3 && m === "POST") {
-      const b = await body(req);
-      const p = await loadPlan(id);
-      const at = Number.isInteger(b.after) ? b.after + 1 : p.shots.length;
-      p.shots.splice(at, 0, blankShot());
-      return json(res, 200, await sketchMissing(await savePlan(p)));
-    }
-    if (r2 === "video-lab" && m === "POST") {
-      const p = await loadPlan(id);
-      const out = await sendToVideoLab(p);
-      p.status = p.status === "planned" ? "ready" : p.status;
-      await savePlan(p);
-      await log(t("Sent to the Video Lab as {id}", { id: out.id }), "done", id);
-      return json(res, 200, out);
+      if (b.engine === "claude") return json(res, 201, { request: await requestProfile() });
+      return json(res, 200, { md: await buildProfile() });
     }
   }
 
   // ── Ideas ──
   if (r0 === "ideas") {
-    if (!id && m === "GET") return json(res, 200, (await loadIdeas()).slice().reverse());
+    if (!id && m === "GET") return json(res, 200, await ideaResults((await loadIdeas()).slice().reverse()));
     if (id === "generate" && m === "POST") {
       const b = await body(req);
       // "Claude in the chat" mode: file a request and return right away; Claude answers it from the chat.
@@ -197,34 +131,8 @@ const api = async (req: IncomingMessage, res: ServerResponse, url: URL) => {
       await removeIdea(id);
       return json(res, 200, { ok: true });
     }
-    if (id && r2 === "plan" && m === "POST") {
-      const ideas = await loadIdeas();
-      const idea = ideas.find((i) => i.id === id);
-      if (!idea) return json(res, 404, { error: t("No such idea") });
-      const b = await body(req);
-      const p = await newPlan({
-        idea: `${idea.title}\n\n${t("Hook")}: ${idea.hook}\n\n${idea.concept}\n\n${t("Attention grabber")}: ${idea.grabber}`,
-        funnel: idea.funnel,
-        source: { ideaId: idea.id, inspoIds: idea.inspiredBy.filter((x) => x.match(/^\d{4}-/)) },
-        draw: b.draw,
-        style: b.style,
-      });
-      idea.planId = p.id;
-      idea.vote ??= 1; // planning it is the strongest "yes"
-      await saveIdeas(ideas);
-      return json(res, 201, p);
-    }
+    if (id && r2 === "video" && m === "POST") return json(res, 201, await makeVideo(id));
   }
-  if (r0 === "learnings") {
-    if (m === "GET") return json(res, 200, { md: await readText(LEARNINGS_FILE) });
-    if (m === "PUT") {
-      await fsp.mkdir(MEMORY, { recursive: true });
-      await fsp.writeFile(LEARNINGS_FILE, String((await body(req)).md ?? ""));
-      return json(res, 200, { ok: true });
-    }
-    if (m === "POST") return json(res, 200, { md: await learn() });
-  }
-
   // ── Inspiration ──
   if (r0 === "inspo") {
     if (!id && m === "GET") return json(res, 200, await listInspo());
@@ -272,7 +180,7 @@ const api = async (req: IncomingMessage, res: ServerResponse, url: URL) => {
   return json(res, 404, { error: t("Not found") });
 };
 
-/** Server-sent "change" events whenever plans, inspiration or memory change on disk (UI, CLI or Claude). */
+/** Server-sent "change" events whenever inspiration or memory change on disk (UI, CLI, the editor or Claude). */
 const events = (req: IncomingMessage, res: ServerResponse) => {
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
   res.write("retry: 2000\n\n");
@@ -282,7 +190,7 @@ const events = (req: IncomingMessage, res: ServerResponse) => {
     clearTimeout(t);
     t = setTimeout(() => res.write(`event: change\ndata: ${Date.now()}\n\n`), 200);
   };
-  const ws = [PLANS, INSPO, MEMORY].map((d) => (fs.mkdirSync(d, { recursive: true }), fs.watch(d, { recursive: true }, ping)));
+  const ws = [INSPO, MEMORY].map((d) => (fs.mkdirSync(d, { recursive: true }), fs.watch(d, { recursive: true }, ping)));
   const ka = setInterval(() => res.write(": ka\n\n"), 25000);
   req.on("close", () => {
     ws.forEach((w) => w.close());
@@ -298,7 +206,6 @@ const main = async () => {
       if (url.pathname.startsWith("/api/")) return await api(req, res, url);
       const [, kind, id, ...rest] = url.pathname.split("/").map(decodeURIComponent);
       const safeId = id && /^[\w.\-]+$/.test(id) && !id.startsWith(".");
-      if (kind === "frames" && safeId) return sendFile(res, framesDir(id), rest.join("/"));
       if (kind === "inspo-files" && safeId) return sendFile(res, inspoDir(id), rest.join("/"));
       // Bookmarklet / iOS Shortcut: open http://<mac>:4500/add?url=<link>&note=…
       if (kind === "add") {
@@ -322,8 +229,12 @@ const main = async () => {
   server.listen(PORT, HOST, async () => {
     const llm = await llmStatus();
     console.log(`labs → http://localhost:${PORT}`);
-    console.log(`Text model: ${llm.ok ? `${llm.provider} ${llm.model}` : `not ready (${llm.hint})`} · Sketches: ${await autoProvider()}`);
+    console.log(`Text model: ${llm.ok ? `${llm.provider} ${llm.model}` : `not ready (${llm.hint})`}`);
   });
+  // New results (the editor syncs Instagram): learn what works for you again, when a model is available.
+  const learnSoon = () => void autoProfile().catch(() => {});
+  setTimeout(learnSoon, 20_000);
+  setInterval(learnSoon, 30 * 60_000);
 };
 
 void main();

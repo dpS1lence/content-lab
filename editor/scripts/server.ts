@@ -23,6 +23,7 @@ import {
   FOOTAGE_ROOT,
   REPO,
   createProject,
+  exec,
   exportsDir,
   inboxDir,
   inboxPath,
@@ -37,8 +38,9 @@ import {
   workDir,
   writeBrief,
 } from "./lib/store";
+import { PROJECTS } from "../../shared/workspace";
 import { Project } from "../src/lab/schema";
-import { checkIgToken, clearIgToken, igConnected, loadIg, postFor, setIgToken, watchPct } from "../../shared/instagram.ts";
+import { IG_FILE, checkIgToken, clearIgToken, igConnected, loadIg, postFor, setIgToken, watchPct } from "../../shared/instagram.ts";
 import { addPostLink, candidates, removePostLink, setLink, startIgSchedule, syncAndLink } from "./lib/instagram";
 import { pipeline } from "node:stream/promises";
 
@@ -53,8 +55,41 @@ const readBody = async (req: IncomingMessage) => {
   for await (const c of req) chunks.push(c as Buffer);
   return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
 };
-const posterFor = (id: string, footageId?: string) =>
-  footageId && fs.existsSync(path.join(workDir(id), footageId, "poster.jpg")) ? `/footage/${id}/work/${footageId}/poster.jpg` : null;
+/**
+ * The picture on a video's card: the first clip's poster, or, once the raw footage is cleaned up, a frame of the
+ * finished video (the newest export, else the last preview), cut once into exports/_poster.jpg.
+ */
+const exportPoster = new Map<string, Promise<string | null>>();
+const posterFromExport = (id: string) => {
+  const dir = exportsDir(id);
+  const out = path.join(dir, "_poster.jpg");
+  const newest = (re: RegExp) => {
+    try {
+      return fs
+        .readdirSync(dir)
+        .filter((f) => re.test(f))
+        .map((f) => ({ f, at: fs.statSync(path.join(dir, f)).mtimeMs }))
+        .sort((a, b) => b.at - a.at)[0];
+    } catch {
+      return undefined;
+    }
+  };
+  const src = newest(/-(vertical|horizontal|site|square)[^/]*\.mp4$/) ?? newest(/^_preview\.mp4$/);
+  if (!src) return Promise.resolve(null);
+  const url = `/footage/${id}/exports/_poster.jpg?v=${Math.round(src.at)}`;
+  if (fs.existsSync(out) && fs.statSync(out).mtimeMs >= src.at) return Promise.resolve(url);
+  const key = `${id}:${src.f}:${src.at}`;
+  if (!exportPoster.has(key))
+    exportPoster.set(
+      key,
+      exec("ffmpeg", ["-y", "-v", "error", "-ss", "1", "-i", path.join(dir, src.f), "-frames:v", "1", "-vf", "scale=540:-2", "-q:v", "4", out])
+        .then(() => url)
+        .catch(() => null),
+    );
+  return exportPoster.get(key)!;
+};
+const posterFor = async (id: string, footageId?: string) =>
+  footageId && fs.existsSync(path.join(workDir(id), footageId, "poster.jpg")) ? `/footage/${id}/work/${footageId}/poster.jpg` : posterFromExport(id);
 
 const api = async (req: IncomingMessage, res: ServerResponse, url: URL) => {
   const [r0, id, r2, r3] = url.pathname.split("/").filter(Boolean).slice(1).map(decodeURIComponent);
@@ -149,7 +184,7 @@ const api = async (req: IncomingMessage, res: ServerResponse, url: URL) => {
           funnel: p.strategy.funnel,
           format: p.format,
           durationMs: p.footage.length ? Math.round(totalDurationMs(p)) : 0,
-          poster: posterFor(p.id, p.footage[0]?.id),
+          poster: await posterFor(p.id, p.footage[0]?.id),
           waiting: r.decisions.filter((x) => !x.answer).length,
           lastActivity: r.activity.at(-1)?.at ?? null,
           ig: (() => {
@@ -265,17 +300,22 @@ const api = async (req: IncomingMessage, res: ServerResponse, url: URL) => {
   return json(res, 404, { error: "not found" });
 };
 
-/** Server-sent events: "change" whenever the project folder or its exports change. */
+/**
+ * Server-sent events: "change" whenever the project folder or its exports change (one video), or any project in the
+ * workspace (the list); both also when Instagram's numbers are synced, since views and "posted" show on both.
+ */
 const events = (req: IncomingMessage, res: ServerResponse, id: string | null) => {
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
   res.write("retry: 2000\n\n");
-  const dirs = id ? [projectDir(id), exportsDir(id), inboxDir(id)] : [path.join(REPO, "projects")];
+  const dirs = id ? [projectDir(id), exportsDir(id), inboxDir(id)] : [PROJECTS];
   let t: ReturnType<typeof setTimeout> | undefined;
   const ping = () => {
     clearTimeout(t);
     t = setTimeout(() => res.write(`event: change\ndata: ${Date.now()}\n\n`), 250);
   };
   const watchers = dirs.filter((d) => fs.existsSync(d)).map((d) => fs.watch(d, { recursive: true }, ping));
+  const igDir = path.dirname(IG_FILE);
+  if (fs.existsSync(igDir)) watchers.push(fs.watch(igDir, (_e, f) => String(f ?? "").startsWith(path.basename(IG_FILE)) && ping()));
   const keepAlive = setInterval(() => res.write(": ka\n\n"), 25000);
   req.on("close", () => {
     watchers.forEach((w) => w.close());

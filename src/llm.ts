@@ -11,7 +11,7 @@ import "./store.ts";
 import { t } from "../shared/i18n.ts";
 
 const OLLAMA = process.env.OLLAMA_HOST ?? "http://127.0.0.1:11434";
-/** Preference order when OLLAMA_MODEL isn't set. Bigger = better plans; all fit in 16 GB. */
+/** Preference order when OLLAMA_MODEL isn't set. Bigger = better ideas; all fit in 16 GB. */
 const PREFERRED = ["gemma4:12b", "gemma4:12b-it-qat", "qwen3:14b", "gemma4:e4b", "qwen3:8b", "gemma4:e2b", "llama3.1:8b", "qwen2.5:7b"];
 
 export type Schema = Record<string, unknown>;

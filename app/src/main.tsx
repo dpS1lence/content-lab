@@ -1,7 +1,7 @@
 /**
  * Labs: one app for short-form videos, two tabs.
- *   Ideas:  Inspiration (saved TikToks/Reels), Ideas (engine with memory), Plans (storyboard → shoot day).
- *          All optional: a video doesn't have to start here.
+ *   Ideas:  what works for you (learned from your own videos and results), ideas built on it, and saved
+ *          references (Inspiration). "Make this video" sends an idea to the editor. All optional.
  *   Videos: the editor (editor/, embedded): every video, + New video, and per video Preview and Edit.
  * Everything updates live: the UI, the CLI and Claude all write the same JSON files.
  */
@@ -13,8 +13,6 @@ import { Lab } from "./lab";
 import { IdeasPage } from "./Ideas";
 import { InspoPage } from "./Inspiration";
 import { Montage } from "./Montage";
-import { PlanList } from "./PlanList";
-import { PlanView } from "./PlanView";
 import { applyTheme, savedTheme, type Theme } from "./theme";
 
 /** БГ / EN: the workspace's language, for the app and for everything the AI writes. Switching restarts the servers. */
@@ -104,10 +102,10 @@ const App = () => {
   }, [loadStatus]);
 
   const go = (hash: string) => (location.hash = hash);
-  const [, page, id] = route.split("/");
+  const [, page] = route.split("/");
   // #/edit, #/timeline and #/preview are old addresses of the editor's tabs.
   const isVideo = ["video", "edit", "timeline", "preview"].includes(page);
-  const sub = page === "ideas" ? "ideas" : page === "inspiration" ? "inspiration" : "plans";
+  const sub = page === "inspiration" ? "inspiration" : "ideas";
   // Each tab reopens where you left it; clicking the tab you're on goes to its start.
   const [lastIdea, setLastIdea] = useState(isVideo ? "#/ideas" : route);
   const [lastVideo, setLastVideo] = useState(isVideo ? route : "#/video");
@@ -149,18 +147,15 @@ const App = () => {
         <ThemeSwitch theme={theme} onTheme={onTheme} />
         <LangSwitch />
       </header>
-      {isVideo ? null : page === "plan" && id ? (
-        <PlanView id={decodeURIComponent(id)} />
-      ) : (
+      {isVideo ? null : (
         <>
           <div className="pagebar">
             <nav className="seg" aria-label={t("Ideas|tab")}>
-              <a className={sub === "inspiration" ? "on" : ""} href="#/inspiration">{t("Inspiration")}</a>
               <a className={sub === "ideas" ? "on" : ""} href="#/ideas">{t("Ideas")}</a>
-              <a className={sub === "plans" ? "on" : ""} href="#/">{t("Plans")}</a>
+              <a className={sub === "inspiration" ? "on" : ""} href="#/inspiration">{t("Inspiration")}</a>
             </nav>
           </div>
-          {sub === "ideas" ? <IdeasPage /> : sub === "inspiration" ? <InspoPage /> : <PlanList />}
+          {sub === "ideas" ? <IdeasPage /> : <InspoPage />}
         </>
       )}
       {videoOpened ? <Montage visible={isVideo} route={isVideo ? route : lastVideo} theme={theme} onRoute={onVideoRoute} onWaiting={setWaiting} /> : null}

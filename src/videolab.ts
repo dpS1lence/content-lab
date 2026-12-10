@@ -53,3 +53,18 @@ export const startVideoLab = () =>
     }
     throw new Error(t("The Video Lab didn't start within 60 s. See {log}", { log: VIDEO_LAB_LOG }));
   })().finally(() => (starting = null)));
+
+/** A new video in the editor (it must be running; started here if not), with a brief Claude starts from. */
+export const createVideo = async (b: { title: string; prompt: string; funnel?: string; language?: string; format?: string }) => {
+  await startVideoLab().catch(() => {});
+  const r = await fetch(`${VIDEO_LAB_URL}/api/projects`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(b),
+    signal: AbortSignal.timeout(8000),
+  }).catch(() => null);
+  if (!r) throw new Error(t("The editor isn't answering. Open the Videos tab and start it from there."));
+  const j = (await r.json()) as { id?: string; error?: string };
+  if (!r.ok || !j.id) throw new Error(j.error ?? t("The editor refused the video"));
+  return { id: j.id };
+};

@@ -27,7 +27,7 @@ Short-form video lab (vertical 9:16 by default, or horizontal 16:9) for the bran
 - Keys live in the workspace's `.env` (or the repo's `.env`; both gitignored): PIXABAY_API_KEY, FREESOUND_API_KEY, GEMINI_API_KEY.
 
 ## Starting a video the user created in the monitor
-The user creates videos with **＋ New video** on Labs' Videos tab (title, prompt, funnel, files), or with **Send to editing** on a plan, then opens a new chat and says something like "Work on video project 2026-11-…" (in a Bulgarian workspace: „Работи по видео проект 2026-11-…“). The monitor is shown inside Labs (http://localhost:4500, Videos tab → the video → Preview) via `?embed=1`; its UI language is the workspace's. Then:
+The user creates videos with **＋ New video** on Labs' Videos tab (title, prompt, funnel, files), or with **Make this video** on an idea (Ideas tab; the idea is the brief), then opens a new chat and says something like "Work on video project 2026-11-…" (in a Bulgarian workspace: „Работи по видео проект 2026-11-…“). The monitor is shown inside Labs (http://localhost:4500, Videos tab → the video → Preview) via `?embed=1`; its UI language is the workspace's. Then:
 1. `npm run edit -- start <id>` (from the repo root): prints `<workspace>/projects/<id>/brief.md` (their prompt) and every file in `<footage folder>/<id>/inbox/`, imports the videos/audio as footage (smoothing dropped frames), and transcribes them, logging to the monitor.
 2. Read the brief and the transcript; look at images/docs in the inbox directly (Read tool). They're the user's material: use logos/photos as stickers or B-roll, follow docs.
 3. If `GEMINI_API_KEY` is set, run `lab scout <id>`: Gemini watches the raw footage (best takes, moments to avoid, emphasis, B-roll and element ideas). Use it to plan the cut.
@@ -66,10 +66,10 @@ Everything you write for the monitor is in the workspace's language (decision qu
 Decision JSON: `{ "id": "hook", "question": "…", "context": "…", "recommended": "a", "options": [{ "id": "a", "label": "…", "detail": "…", "preview": { "type": "video|image|audio|text", "url": "…", "poster": "…" } }] }` (an array asks several at once).
 
 ## Commands (from the repo root)
-- `npm run labs`: Labs (planning :4500 + this editor :4400). `npm run editor`: only the monitor at http://localhost:4400
+- `npm run labs`: Labs (ideas :4500 + this editor :4400). `npm run editor`: only the monitor at http://localhost:4400
 - `npm run edit -- preview|log|ask|answers|note|timeline` (monitor protocol) · `instagram` (results, posted links) · `edit|undo|redo|history` (timeline editor commands)
 - `npm run edit -- new|start|ingest|prep|autocut|script|check|render|status|list`
 - `npm run edit -- kit` · `asset search|add|emoji|import|list`
 - `npm run edit -- analyze|voice|beats|match|mic` (editing engine: energy + faces, voice, music beats, color match, external mic) · `review|scout|hooks|index` (Gemini) · `element` (Higgsfield)
 - `npm run studio`: Remotion Studio (DesignSystem gallery + Short)
-- `npm run typecheck`: planner, app and editor
+- `npm run typecheck`: idea engine, app and editor

@@ -1,7 +1,7 @@
 {
   "name": "content-lab",
   "version": "1.0.0",
-  "description": "AI video lab: plan short-form videos (ideas → storyboard → shoot plan) and edit the footage with AI (auto-cut, captions, motion graphics, review), all in one local app.",
+  "description": "AI video lab: ideas learned from your own videos and results, and AI editing of the footage (auto-cut, captions, motion graphics, review), all in one local app.",
   "private": true,
   "type": "module",
   "license": "SEE LICENSE IN LICENSE",

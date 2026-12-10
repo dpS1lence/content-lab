@@ -3,7 +3,7 @@
  * log lines). Source strings are English; translations are in ./i18n.bg.ts. The language comes from
  * the workspace.
  *
- *   t("No plan „{id}“", { id })   placeholders in {braces}
+ *   t("No such idea “{id}”", { id })   placeholders in {braces}
  */
 import bgEditor from "./i18n.editor.bg.ts";
 import bgPlanner from "./i18n.bg.ts";

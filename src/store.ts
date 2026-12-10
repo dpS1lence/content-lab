@@ -1,11 +1,11 @@
-/** Files on disk. plans/<id>/plan.json, inspiration/<id>/item.json, memory/*. */
+/** Files on disk: inspiration/<id>/item.json and memory/*. */
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
-import type { Idea, IdeaRequest, Inspo, Plan } from "./types.ts";
+import type { Idea, IdeaRequest, Inspo } from "./types.ts";
 
-export { BRAND, INSPO, MEMORY, PLANS, PROJECTS, ROOT as REPO, EDITOR as VIDEO_LAB } from "../shared/workspace.ts";
-import { INSPO, MEMORY, PLANS, linkWorkspace } from "../shared/workspace.ts";
+export { BRAND, INSPO, MEMORY, PROJECTS, ROOT as REPO, EDITOR as VIDEO_LAB } from "../shared/workspace.ts";
+import { INSPO, MEMORY, linkWorkspace } from "../shared/workspace.ts";
 import { t } from "../shared/i18n.ts";
 linkWorkspace();
 
@@ -24,7 +24,6 @@ export const slug = (s: string) =>
     .slice(0, 48) || "untitled";
 
 export const now = () => new Date().toISOString();
-const month = () => new Date().toISOString().slice(0, 7);
 
 export const readJson = async <T>(f: string, fallback: T): Promise<T> => {
   try {
@@ -47,29 +46,6 @@ const uniqueDir = (root: string, base: string) => {
   return id;
 };
 
-// ── Plans ────────────────────────────────────────────────────────────────
-export const planDir = (id: string) => path.join(PLANS, id);
-export const planFile = (id: string) => path.join(planDir(id), "plan.json");
-export const framesDir = (id: string) => path.join(planDir(id), "frames");
-export const newPlanId = (title: string) => uniqueDir(PLANS, `${month()}-${slug(title)}`);
-
-export const loadPlan = async (id: string) => {
-  const p = await readJson<Plan | null>(planFile(id), null);
-  if (!p) throw new Error(t("No plan “{id}”", { id }));
-  return p;
-};
-export const savePlan = async (p: Plan) => {
-  p.updated = now();
-  await writeJson(planFile(p.id), p);
-  return p;
-};
-export const listPlans = async () => {
-  if (!fs.existsSync(PLANS)) return [];
-  const ids = (await fsp.readdir(PLANS)).filter((d) => fs.existsSync(planFile(d)));
-  const ps = await Promise.all(ids.map((id) => readJson<Plan | null>(planFile(id), null)));
-  return (ps.filter(Boolean) as Plan[]).sort((a, b) => b.updated.localeCompare(a.updated));
-};
-
 // ── Inspiration ──────────────────────────────────────────────────────────
 export const inspoDir = (id: string) => path.join(INSPO, id);
 export const inspoFile = (id: string) => path.join(inspoDir(id), "item.json");
@@ -89,7 +65,8 @@ export const listInspo = async () => {
 
 // ── Memory ───────────────────────────────────────────────────────────────
 export const IDEAS_FILE = path.join(MEMORY, "ideas.json");
-export const LEARNINGS_FILE = path.join(MEMORY, "learnings.md");
+/** What works for this creator (src/profile.ts). */
+export const PROFILE_FILE = path.join(MEMORY, "profile.md");
 export const loadIdeas = () => readJson<Idea[]>(IDEAS_FILE, []);
 export const REQUESTS_FILE = path.join(MEMORY, "requests.json");
 export const loadRequests = () => readJson<IdeaRequest[]>(REQUESTS_FILE, []);

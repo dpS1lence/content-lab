@@ -14,7 +14,7 @@
  *
  * Read-only: Labs never posts, comments or changes anything on Instagram.
  * The editor server syncs on start, every 6 hours and on "Sync now"; the idea engine reads the numbers
- * (src/memory.ts), so what actually performed shapes the next ideas.
+ * (src/evidence.ts), so what actually performed shapes the profile and the next ideas.
  */
 import fs from "node:fs";
 import path from "node:path";

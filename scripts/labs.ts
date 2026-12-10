@@ -29,8 +29,8 @@ const stop = () => {
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
 
-if (!fs.existsSync(path.join(VIDEO_LAB, "package.json"))) console.log(t("(No Video Lab in {dir}: starting planning only)", { dir: VIDEO_LAB }));
+if (!fs.existsSync(path.join(VIDEO_LAB, "package.json"))) console.log(t("(No Video Lab in {dir}: starting the Ideas half only)", { dir: VIDEO_LAB }));
 else if (await videoLabUp()) console.log(t("editor   │ already running on :{port}", { port: VIDEO_LAB_PORT }));
 else run(t("editor"), VIDEO_LAB, 35, videoLabEnv({ FORCE_COLOR: "1" }));
-run(t("plan"), REPO, 36);
+run(t("ideas"), REPO, 36);
 console.log(`\n  labs → http://localhost:${process.env.PORT ?? 4500}\n`);
