@@ -1,127 +1,104 @@
 # Labs
 
-A local AI studio for short-form video (Reels, TikTok, YouTube Shorts). It covers the whole path:
+**Know what to film next, and get it edited.**
 
-1. **Ideas** that fit *you*: Labs learns what works for you from your own videos and their results, then suggests remixes of your winners and experiments from references you saved.
-2. **Edit** the footage with AI: auto-cut, captions, camera moves, motion graphics, sound and review.
-3. **Results** come back from Instagram, so the next ideas learn from what actually performed.
+Labs is a video studio for people who make their own short videos (Reels, TikTok, Shorts). It looks at what actually worked on *your* account, suggests your next videos based on that, and edits the footage with you.
 
-It runs on your machine, uses free local models by default, and works best with [Claude](https://claude.com/claude-code) as the editor in the chat.
+![Every video in one place, with its views](docs/screenshots/videos.jpg)
 
-Everything about *your* brand lives in a separate **workspace** folder: name, colors, logos, playbook, ideas, video projects and API keys. This repo stays brand-free, so you can keep your workspace private and still pull updates.
+## The problem
 
-```bash
-npm install          # also creates ./workspace from the example brand on first run
-npm run setup        # once: transcription, scene detection, noise removal, downloads, a local text model
-npm run doctor       # what's ready, what's off, and the command to fix each
-npm run labs         # → http://localhost:4500
-```
+If you post short videos for your business, this probably sounds familiar:
 
-Needs Node 22+, [Homebrew](https://brew.sh), [uv](https://docs.astral.sh/uv/) (`brew install uv`) and, for the free local text engine, [Ollama](https://ollama.com). `npm run setup` installs ffmpeg, mlx-whisper (captions), PySceneDetect, DeepFilterNet and yt-dlp. Face tracking needs Xcode's command line tools (`xcode-select --install`). macOS on Apple silicon is the main target.
+- **Some videos take off and most don't, and you can't say why.** Was it the hook? The person on camera? The length? The topic?
+- **The advice out there isn't about you.** "Hook them in the first 3 seconds" is true for everyone and doesn't help you decide what to film on Saturday.
+- **Ideas run out.** You stare at a blank note, or copy a trend that doesn't fit your brand.
+- **Editing eats your evenings.** Cutting, captions, music, the logo at the end: an hour of work for 30 seconds of video.
+- **Nothing is connected.** Ideas sit in your notes, footage in a folder, numbers in Instagram. You never learn from one video to the next.
 
-### What you start with
+## How Labs solves it
 
-A fresh clone has the whole app, an example brand (a fictional app called Planly) and a few emoji stickers. Your own material comes after:
+Labs turns your videos into a loop that gets better every time you post:
 
-- **Captions** work after `npm run setup`. The Whisper model (~1.6 GB) downloads on the first transcription.
-- **The asset library starts empty**: music, sound effects, stock B-roll and stickers live in your footage folder (`<footage>/_library`), not in the repo. Fill it with free keys from [Pixabay](https://pixabay.com/api/docs/) and [Freesound](https://freesound.org/apiv2/apply) in your workspace's `.env`, then `npm run edit -- kit` (a set of CC0 sound effects) and `npm run edit -- asset search pixabay-video "…"`. Your own files go in with `npm run edit -- asset import <file> --type music|sfx|video|image|sticker`. Videos work without any of it: sound effects and music are only added when you pick them.
-- **Optional extras**: `GEMINI_API_KEY` (Gemini watches your footage and reviews each cut) and the [Higgsfield](https://higgsfield.ai) CLI (`higgsfield auth login`; 3D elements, uses your credits).
+**idea → video → results → it learns what works for you → better ideas**
 
-`npm run doctor` lists all of this for your machine.
+### 1. It learns what works for you
 
-## The tabs
+Labs goes through every video you made and every post's numbers, then writes down in plain words what works *for your account*: your winning formats, what fell flat, what you can realistically film, and what to try next. Every point links to the videos it's based on, so you can check it.
 
-Two tabs. **Ideas** is optional: use it when you want help deciding what to film. **Videos** is where every video lives.
+Each video is compared with your own usual views, not with big creators. "3.5×" means three and a half times what your videos normally get.
 
-**Ideas**
-- **What works for you:** a profile learned from your own videos: every Labs video (what was actually said in the edit, its length) and every post with its numbers. Results are judged against *your* account's usual views (the median of your recent posts), so "2.3×" means the same for a small account and a big one. It lists your winning formats, what you can film (people, places, events), your voice, what fell flat and what to test, and every point links to the videos it rests on. It updates itself when new results come in. **Your notes** at the bottom are yours: rules the engine reads first and never rewrites.
-- **New ideas:** pick how many, a topic if you like, and the mix on the **Remix ↔ Experiment** slider. A remix keeps what made one of your winners work and changes the angle; an experiment borrows a format from a saved reference. Each idea has a hook, a short list of shots you can film, and what it builds on. Claude in the chat writes the best ones; the local model works offline.
-- **Make this video →** turns an idea into a video in the editor, with the idea as its brief. Once that video is posted, the idea shows how it did ("1.8× your usual"), and the profile learns from it. 👍 / 👎 are taste: they steer the next batch, results steer the profile.
-- **Inspiration:** paste TikTok / Instagram / YouTube links or drop screen recordings. Each one is downloaded, transcribed and broken down: hook, format, structure, why it works, how to use it for your brand. Experiments borrow from these.
+![What works for you, learned from your own videos](docs/screenshots/profile.jpg)
 
-**Videos**
-- All your videos as posters, filtered by All · In progress · Posted. **＋ New video**: title, what it's about, drop the footage. Then tell Claude "Work on video project &lt;id&gt;". An idea's **Make this video** does the same with the idea as the brief.
-- Open a video and switch between **Preview** (the monitor: watch the live preview, answer Claude's questions about music, B-roll and endings as renders of your real video, leave timestamped notes) and **Edit** (the timeline: rearrange clips, camera shots, graphics, sounds and music yourself, then press **Hand to Claude**; Claude respects what you touched).
-- **Posted:** a video counts as done once it has the link to its post: paste it on the video's page (Instagram, TikTok, YouTube…), or let Labs match it.
-- **Results:** connect a Business or Creator Instagram account (the page walks you through getting a token from Meta; it's kept in the workspace's `.env`). Labs reads every post's views, watch time, likes, comments, shares and saves every 6 hours, links each post to its video, shows the numbers on the posters and video pages, and the Ideas tab learns from them. It only reads: it never posts.
-- A badge on the tab counts the questions Claude is waiting on.
+### 2. Ideas built on your winners
 
-## Workspaces
+Ask for new ideas and you get two kinds:
 
-A workspace is a plain folder:
+- **Remixes** keep what made one of your best videos work and change the angle.
+- **Experiments** borrow a format from a video you saved because you liked it.
 
-```
-my-brand/
-  workspace.json        name, language (en | bg), footage folder, brand line (name, url, tagline, CTA)
-  CLAUDE.md             your brand rules for Claude (tone, claims, what never to say)
-  .env                  your keys (Pixabay, Freesound, Gemini…)
-  brand/
-    context.md          who you are, audience, real features and prices. Every prompt reads it
-    PLAYBOOK.md         optional: your own creative playbook (else editor/brand/PLAYBOOK.md)
-    theme.json          colors, caption style, logo paths
-    vocabulary.json     words transcription gets wrong, and their fixes
-    assets/             logos, app screenshots, mockups
-  inspiration/ memory/ projects/          made by the app (memory/profile.md: what works for you)
-```
+Every idea comes with the opening line, the shots to film, and why it should work. One click turns it into a video project.
 
-Footage (raw clips, renders, the asset library) lives in the workspace's footage folder, not in git.
+![New ideas, each built on a real winner](docs/screenshots/ideas.jpg)
 
-```bash
-npm run workspace                          # which workspace is active, its language and folders
-npm run workspace -- new ~/my-brand --name "My Brand"
-npm run workspace -- use ~/my-brand        # writes LAB_WORKSPACE to .env
-```
+### 3. Save what inspires you
 
-Start from `examples/workspace` (a fictional studio app called Planly): edit `workspace.json`, `brand/context.md` and `brand/theme.json`, swap the logos in `brand/assets/`. Put the workspace in its own private git repo if you want history for your ideas and projects.
+Paste a link to a TikTok, Reel or YouTube Short you liked. Labs downloads it, listens to it, and explains how it's made: the hook, the structure, why it works, and how your brand could use it.
 
-**Language:** the workspace's `language` sets the UI and everything the AI writes. Switch it with **БГ / EN** in the header. English and Bulgarian are built in; adding a language means one dictionary file per part (see `CLAUDE.md`).
+![Inspiration: saved videos, broken down](docs/screenshots/inspiration.jpg)
 
-## Models: free by default
+### 4. Edit with AI, and keep the last word
 
-| Job | Default (free, local) | Options |
-|---|---|---|
-| Ideas, your profile, breakdowns | Ollama, best model you've pulled | Claude in the chat (best) · Claude API: `ANTHROPIC_API_KEY` in `.env` |
-| Transcription, breakdowns | yt-dlp + ffmpeg + mlx-whisper + the local vision model | Instagram usually needs `INSTA_COOKIES_BROWSER=chrome` |
-| Editing | Remotion renderer, ffmpeg, rule-based director | Gemini (`GEMINI_API_KEY`) watches footage and reviews cuts · Higgsfield for 3D elements |
+Drop in your footage. Labs, with [Claude](https://claude.com/claude-code) doing the editing, cuts out the pauses and adds captions, camera moves, graphics, sound and music, then checks the result. When something is a matter of taste, like which song or which ending, it asks you and shows you the options on your own video.
 
-See `.env.example` for every setting.
+Prefer to do it yourself? Open the timeline and move things around. Claude keeps what you changed.
 
-## With Claude
+![Preview: watch the video and see how the post did](docs/screenshots/preview.jpg)
 
-Open this repo in Claude Code and say:
+![Edit: the timeline, with every clip, caption, sound and song](docs/screenshots/edit.jpg)
 
-- **"Come up with the ideas from labs"** (after picking *Claude in the chat* on the Ideas tab and pressing *Come up with ideas*): Claude writes the batch from your profile, your results and your saved references.
-- **"Update what works for me in labs"** (after *Learn again* with Claude in the chat): Claude reads your videos and results and rewrites your profile.
-- **"Work on video project &lt;id&gt;"**: Claude edits the video and asks you the taste calls in the monitor.
+### 5. See how it did
 
-The rules Claude follows are in `CLAUDE.md` and `editor/CLAUDE.md`; your workspace's `CLAUDE.md` is added on top.
+Connect your Instagram account and Labs reads every post's views, watch time, likes, shares and saves. It matches each post to its video and feeds the results back into step 1. It only reads: it never posts for you.
 
-## Commands
+![Results: every post and its numbers](docs/screenshots/results.jpg)
+
+## A real example
+
+The screenshots come from a real account: a small team in Bulgaria that makes an app for dance schools and other kids' activity schools. They film on a phone, mostly at dance competitions, and have about 150 followers. Faces and people's names are blurred.
+
+- **One video took off.** They interviewed a parent at an event about how they keep up with their kids' classes, and the video opens straight on the answer: "In a Viber group." It got 21.7k views, **22.8× their usual**.
+- **Labs found the pattern.** Real people at a real event, a cold open on the answer, and the app as the reply to a problem someone just named. Short 10–16 second videos were watched 59–78% of the way through. Videos announcing an offer got 0.4× their usual.
+- **So the next ideas follow it.** The same question-at-an-event format with a new question for parents. A 15-second backstage skit with a school owner, building on a skit that got 3.5×. A customer testimonial that starts with the problem instead of a name and an introduction.
+
+The AI writes in your language: here, Bulgarian.
+
+## Who it's for
+
+Anyone who films their own short videos to grow something:
+
+- a dance studio, gym, café or shop filming where things happen
+- a small software team showing its product through real customers
+- a coach, teacher or freelancer building an audience
+- a creator who wants to know why some videos work and others don't
+
+## Good to know
+
+- **It runs on your computer.** Your footage and numbers stay with you.
+- **Free to start.** It uses free AI that runs on your machine. Claude gives the best ideas and edits.
+- **Your brand, your rules.** Your name, colors, logos and "never say this" rules live in your own private folder, not in this code.
+- **English and Bulgarian**, switchable in the header.
+- **Made for Macs** with Apple silicon.
+
+## Get started
 
 ```bash
-npm run labs                 # ideas (:4500) + editor (:4400); open :4500
-npm run setup                # install the local tools (safe to re-run)
-npm run doctor               # what's ready on this machine and in the workspace
-npm run plan                 # ideas CLI (lists commands): evidence, profile, learn, ideas, make, inspo…
-npm run edit                 # editor CLI (lists commands): start, ingest, autocut, check, render…
-npm run studio               # Remotion Studio (design system gallery)
-npm run typecheck
-npm run check:private        # run before every commit (see below)
+npm install
+npm run setup     # installs the tools it needs, once
+npm run labs      # then open http://localhost:4500
 ```
 
-## Keeping your data out of the repo
-
-`npm run check:private` scans everything git would commit for your home path, git email, API keys, the active workspace's brand name and URL, media files and large files. Add your own words (people's names, client names) to `.private-words`, one per line; that file is gitignored too.
-
-## Layout
-
-| Path | What |
-|---|---|
-| `app/`, `scripts/server.ts` | the Ideas UI and its API (:4500) |
-| `src/` | the idea engine: evidence (your videos + results), profile, ideas, inspiration, LLM |
-| `editor/` | video editor: Remotion compositions (`src/`), monitor + timeline UI (`dashboard/`), CLI (`scripts/`), design tokens (`brand/`) |
-| `shared/` | workspace loading and Node translations |
-| `examples/workspace/` | the example brand |
+Everything else, from what you need installed to setting up your own brand, is in [docs/setup.md](docs/setup.md).
 
 ## License
 
