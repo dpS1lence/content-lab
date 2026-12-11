@@ -86,7 +86,7 @@ Anyone who films their own short videos to grow something:
 - **Free to start.** It uses free AI that runs on your machine. Claude gives the best ideas and edits.
 - **Your brand, your rules.** Your name, colors, logos and "never say this" rules live in your own private folder, not in this code.
 - **English and Bulgarian**, switchable in the header.
-- **Made for Macs** with Apple silicon.
+- **Mac, Windows or Linux.** Fastest on a Mac with Apple silicon (captions and face tracking run on its GPU). On Windows 10/11 and Linux (x64) everything works on the CPU, a few times slower; an NVIDIA GPU speeds up captions. See [what you need](docs/setup.md#what-you-need).
 
 ## Get started
 

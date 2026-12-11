@@ -15,6 +15,12 @@ The workspace sets the language (`en` or `bg`) of the UI and of everything the A
   planner UI `app/src/i18n.ts` (+ `app/src/i18n/bg.*.ts`), Node messages `shared/i18n.ts` (+ `shared/i18n.bg.ts`, `shared/i18n.editor.bg.ts`), editor UI `editor/dashboard/src/i18n.ts` (+ `i18n/bg.*.ts`), text in videos and editor data `editor/brand/i18n.ts` (+ `i18n.bg.ts`).
 - Prompts are English and say which language to write in (`LANG_NAME`); the brand comes from `config.brand` and the brand file, never hard-coded.
 
+## macOS, Windows, Linux
+Labs runs on all three. Everything that differs lives in `shared/platform.ts` (tool lookup with `findTool()`/`tool()`, `spawnNpm()`, `killTree()`, folder links that are junctions on Windows, `toRel()`) and two engines with one output each:
+- **Captions:** `shared/transcribe.ts`: mlx-whisper on Apple silicon (the fast path), faster-whisper elsewhere (`editor/scripts/transcribe.py` through uv; CUDA if it works, else CPU). Both write mlx-whisper's JSON.
+- **Vision** (face track, subject cut-out, people matte): `visionTool()` in `editor/scripts/lib/analyze.ts`: Apple Vision (`scripts/face/*.swift`) on a Mac, `scripts/face/vision.py` (MediaPipe, rembg) elsewhere or without Xcode's tools. Same output.
+Rules: start tools through `tool()`/`findTool()` or by bare name, never a hard-coded `/opt/homebrew` or `~/.local/bin` path; never spawn `npm` directly (use `spawnNpm`); paths stored in JSON go through `toRel()`/`footageRel()` (always "/"); no shell scripts (setup is `scripts/setup.ts`); Python runs through `uv run --python 3.12 --with …`. `LAB_PLATFORM=linux|win32` runs the other systems' code paths on a Mac, `LAB_TRANSCRIBER=faster` the other captions engine. Windows hasn't been run on a real machine yet.
+
 ## Data (plain JSON in the workspace, edit freely; the app updates live)
 - `inspiration/<id>/item.json`: saved TikTok/IG/YouTube refs with a breakdown. Media next to it.
 - `memory/ideas.json`: generated ideas, votes, and `videoId` once an idea became a video (schema `src/types.ts` → `Idea`).
@@ -53,5 +59,5 @@ Votes: 👍/👎 moves an idea to the Liked / Disliked pile (changeable later) a
 - `npm run plan -- status|evidence|profile|learn|claude-profile|set-profile|ideas|claude-ideas|add-ideas|vote|make|inspo|log` (see `scripts/cli.ts` header)
 - `npm run edit -- <command>`: the editor CLI (see `editor/CLAUDE.md`)
 - `npm run workspace -- show|new|use|link`
-- `npm run setup` (yt-dlp, mlx-whisper, PySceneDetect, DeepFilterNet, a better text model) · `npm run doctor` (what's missing and how to fix it; run it when a tool or key seems to be missing)
+- `npm run setup` (ffmpeg, uv, yt-dlp, Whisper, PySceneDetect, DeepFilterNet, face tracking, Ollama + a better text model; `--no-ollama` skips the last) · `npm run doctor` (what's missing and how to fix it; run it when a tool or key seems to be missing)
 - `npm run typecheck` · `npm run check:private`

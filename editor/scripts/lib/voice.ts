@@ -14,7 +14,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { Footage } from "../../src/lab/schema";
 import { spawn } from "node:child_process";
-import { BIN, FOOTAGE_ROOT, REPO, exec } from "./store";
+import { findTool, tool } from "../../../shared/platform";
+import { FOOTAGE_ROOT, REPO, exec } from "./store";
 
 /** 1-ms amplitude envelope of the first `seconds` of a file's audio (8 kHz mono). */
 const envelope1ms = (abs: string, seconds = 12): Promise<number[]> =>
@@ -83,12 +84,8 @@ export const VOICE_PRESETS = {
 } as const;
 export type VoicePreset = keyof typeof VOICE_PRESETS | "off";
 
-const deepFilter = async () => {
-  for (const p of [path.join(BIN, "deep-filter"), "/opt/homebrew/bin/deep-filter", "/usr/local/bin/deep-filter"]) {
-    if (await fs.access(p).then(() => true, () => false)) return p;
-  }
-  return null;
-};
+/** DeepFilterNet's command (deep-filter, deep-filter.exe on Windows), from ~/.local/bin, PATH or Homebrew. */
+const deepFilter = async () => findTool("deep-filter");
 
 /**
  * The ffmpeg chain for a preset. After DeepFilterNet the denoiser and the expander are dropped: the noise
@@ -113,7 +110,7 @@ const TONE_CENTERS = [95, 212, 424, 849, 1697, 3394, 6788, 9600];
 const TONE_LIMITS: [number, number][] = [[-9, 6], [-9, 6], [-9, 9], [-9, 9], [-9, 9], [-9, 12], [-9, 12], [-9, 6]];
 
 const toneOf = async (abs: string, af: string, ranges = ""): Promise<number[] | null> => {
-  const { stdout } = await exec("uv", ["run", "--quiet", "--python", "3.12", "--with", "numpy", path.join(REPO, "scripts/tone.py"), abs, af, ranges], { maxBuffer: 16 * 1024 * 1024 });
+  const { stdout } = await exec(tool("uv"), ["run", "--quiet", "--python", "3.12", "--with", "numpy", path.join(REPO, "scripts/tone.py"), abs, af, ranges], { maxBuffer: 16 * 1024 * 1024 });
   return JSON.parse(stdout).bands;
 };
 

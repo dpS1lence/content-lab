@@ -76,8 +76,9 @@ import { elementFromImage, generateElement } from "./lib/higgsfield";
 import { replaceGeminiNotes } from "./lib/review";
 import { ELEMENT_STYLES, type ElementStyle } from "../brand/elements";
 import { t } from "../../shared/i18n.ts";
+import { tool } from "../../shared/platform.ts";
 import { stat, mkdir, writeFile } from "node:fs/promises";
-import { FOOTAGE_ROOT, REPO, exec, probe, conform, createProject, exportsDir, inboxDir, ingest, listInbox, readBrief, listProjects, loadProject, loadTranscripts, prep, projectDir, saveProject, saveTranscript } from "./lib/store";
+import { FOOTAGE_ROOT, REPO, exec, footageRel, probe, conform, createProject, exportsDir, inboxDir, ingest, listInbox, readBrief, listProjects, loadProject, loadTranscripts, prep, projectDir, saveProject, saveTranscript } from "./lib/store";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -240,7 +241,7 @@ const commands: Record<string, () => Promise<void>> = {
     const before = new Set((await loadProject(id)).footage.map((f) => f.id));
     let p = await ingest(await loadProject(id), files, values.kind as Project["footage"][number]["kind"]);
     p = await finishFootage(p, p.footage.filter((f) => !before.has(f.id)).map((f) => f.id));
-    await log(id, `Added footage: ${files.map((f) => f.split("/").pop()).join(", ")}`, "done");
+    await log(id, `Added footage: ${files.map((f) => path.basename(f)).join(", ")}`, "done");
     for (const f of p.footage) console.log(`  ${f.id.padEnd(24)} ${f.kind.padEnd(7)} ${sec(f.durationMs).padStart(7)}  ${f.width ?? "-"}x${f.height ?? "-"}`);
   },
 
@@ -303,7 +304,7 @@ const commands: Record<string, () => Promise<void>> = {
         last = pct;
       });
       console.log(`\n  → ${out}`);
-      await log(p.id, `Rendered ${out.split("/").pop()}`, "done");
+      await log(p.id, `Rendered ${path.basename(out)}`, "done");
     }
     if (values.cover) console.log(`  cover → ${await renderCover(p)}`);
   },
@@ -415,7 +416,7 @@ const commands: Record<string, () => Promise<void>> = {
       const f = p.footage.find((x) => x.voice && (!values.footage || x.id === values.footage)) ?? fail("nothing enhanced to compare");
       const dir = path.join(exportsDir(p.id), "voice");
       const { before, after } = await voiceSamples(f, dir, Math.max(0, (p.clips[0]?.inMs ?? 0)));
-      const url = (abs: string) => `/footage/${path.relative(FOOTAGE_ROOT, abs)}`;
+      const url = (abs: string) => `/footage/${footageRel(abs)}`;
       await ask(p.id, Decision.omit({ askedAt: true }).parse({
         id: `voice-${f.id}`,
         question: "Voice: keep the enhanced sound?",
@@ -567,7 +568,7 @@ const commands: Record<string, () => Promise<void>> = {
       const abs = path.join(FOOTAGE_ROOT, f.file);
       const out = await conform(abs, (s) => void log(p.id, s));
       const info = out === abs ? null : await probe(out);
-      footage.push(info ? { ...f, file: path.relative(FOOTAGE_ROOT, out), fps: info.fps ?? 30, width: info.width, height: info.height } : f);
+      footage.push(info ? { ...f, file: footageRel(out), fps: info.fps ?? 30, width: info.width, height: info.height } : f);
       console.log(`  ${f.id}: ${out === abs ? "already smooth" : "smoothed → " + path.basename(out)}`);
     }
     await saveProject({ ...p, footage });
@@ -603,7 +604,7 @@ const commands: Record<string, () => Promise<void>> = {
         footage.push(f);
         continue;
       }
-      const { stdout } = await exec("uv", ["run", "--quiet", "--python", "3.12", "--with", "numpy", path.join(REPO, "scripts/sync.py"), raw, ...recs], { maxBuffer: 16 * 1024 * 1024 });
+      const { stdout } = await exec(tool("uv"), ["run", "--quiet", "--python", "3.12", "--with", "numpy", path.join(REPO, "scripts/sync.py"), raw, ...recs], { maxBuffer: 16 * 1024 * 1024 });
       const m = JSON.parse(stdout) as { rec: string | null; offsetMs: number; score: number };
       if (!m.rec || m.score < 0.15) {
         console.log(`  ${f.id.padEnd(12)} no recording (best score ${m.score}): keeps the camera's sound`);
@@ -614,7 +615,7 @@ const commands: Record<string, () => Promise<void>> = {
       const shift = m.offsetMs >= 0 ? `atrim=start=${m.offsetMs / 1000},asetpts=PTS-STARTPTS,apad` : `adelay=${Math.round(-m.offsetMs)}:all=1,apad`;
       await exec("ffmpeg", ["-v", "error", "-y", "-i", m.rec, "-vn", "-af", shift, "-t", String(f.durationMs / 1000), "-ac", "1", "-ar", "48000", "-c:a", "aac", "-b:a", "192k", mic]);
       console.log(`  ${f.id.padEnd(12)} ← ${path.basename(m.rec)} @ ${(m.offsetMs / 1000).toFixed(3)}s (score ${m.score})`);
-      const next = { ...f, mic: path.relative(FOOTAGE_ROOT, mic) };
+      const next = { ...f, mic: footageRel(mic) };
       footage.push(await enhanceVoice(next, f.voice ?? "broadcast", (x) => void log(p.id, x), usedRanges(p, f.id)));
     }
     p = await saveProject({ ...p, footage });
@@ -651,7 +652,7 @@ const commands: Record<string, () => Promise<void>> = {
       const grade = grades[f.id];
       const out = await conform(cam.raw, (m) => void log(p.id, m), grade);
       const info = await probe(out);
-      let next: Project["footage"][number] = { ...f, file: path.relative(FOOTAGE_ROOT, out), original: undefined, voice: undefined, grade, fps: info.fps, width: info.width, height: info.height };
+      let next: Project["footage"][number] = { ...f, file: footageRel(out), original: undefined, voice: undefined, grade, fps: info.fps, width: info.width, height: info.height };
       if (f.voice) next = await enhanceVoice(next, f.voice, (m) => void log(p.id, m), usedRanges(p, f.id));
       footage.push(next);
       const s = skin[f.id];

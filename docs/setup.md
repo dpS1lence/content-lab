@@ -25,7 +25,28 @@ npm run doctor       # what's ready, what's off, and the command to fix each
 npm run labs         # → http://localhost:4500
 ```
 
-Needs Node 22+, [Homebrew](https://brew.sh), [uv](https://docs.astral.sh/uv/) (`brew install uv`) and, for the free local text engine, [Ollama](https://ollama.com). `npm run setup` installs ffmpeg, mlx-whisper (captions), PySceneDetect, DeepFilterNet and yt-dlp. Face tracking needs Xcode's command line tools (`xcode-select --install`). macOS on Apple silicon is the main target.
+On Windows run these in PowerShell or Windows Terminal; on Linux in any terminal.
+
+### What you need
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| System | Apple silicon (M1 or newer). Intel Macs work like Windows/Linux | Windows 10 or 11, 64-bit (x64) | 64-bit (x64), e.g. Ubuntu 22.04+, Debian 12, Fedora |
+| Before you start | Node 22+, [Homebrew](https://brew.sh), git | Node 22+ ([nodejs.org](https://nodejs.org)), git, winget (built into Windows 10/11 as "App Installer") | Node 22+, git, curl; `sudo` rights for the system packages |
+| `npm run setup` installs | ffmpeg and uv (Homebrew) | ffmpeg, uv and Ollama (winget, else Chocolatey or Scoop) | ffmpeg, the libraries video rendering needs (apt, dnf or pacman), uv and Ollama (their official installers) |
+| Captions | mlx-whisper on the Mac's GPU | faster-whisper: an NVIDIA GPU when CUDA works, else the CPU | same as Windows |
+| Face tracking, cut-outs | Apple Vision (needs `xcode-select --install`) | MediaPipe and rembg on the CPU | same as Windows |
+| Disk | ~10 GB for the tools and models | ~10 GB | ~10 GB |
+
+On every system `npm run setup` also installs yt-dlp, PySceneDetect and DeepFilterNet, and pulls a local text model for [Ollama](https://ollama.com) (~7 GB; skip with `npm run setup -- --no-ollama`). On a Mac, install Ollama from ollama.com. All Python tools run through [uv](https://docs.astral.sh/uv/), which brings its own Python: you don't need one installed.
+
+**Speed.** On a Mac with Apple silicon a minute of footage is transcribed in seconds. On a CPU expect it to take a few times longer, more on an older laptop, and the first transcription, face track and cut-out each download their model once (Whisper ~1.6 GB, rembg ~170 MB). Rendering speed is about the same everywhere.
+
+**ffmpeg** must be version 6 or newer. Some Linux distributions ship an older one (Ubuntu 22.04 has 4.4): `npm run setup` then adds a current build to `~/.local/bin`, which Labs uses first. `npm run doctor` says when yours is too old.
+
+**Tested.** macOS on Apple silicon is used every day. Linux x64 was tested in a clean Ubuntu 22.04 container: setup, doctor, captions, face tracking, cut-outs and a render (not the Ollama install, which is Ollama's own installer). Windows uses the same code with Windows install routes, but has not yet been run on a real Windows machine.
+
+Settings: `LAB_TRANSCRIBER=mlx|faster` picks the captions engine, `LAB_WHISPER_MODEL` the model (faster-whisper: `large-v3-turbo` by default; `small` is much faster on a slow CPU, less accurate), `LAB_WHISPER_DEVICE=cpu|cuda` forces the device.
 
 ### What you start with
 
@@ -89,7 +110,7 @@ Start from `examples/workspace` (a fictional studio app called Planly): edit `wo
 | Job | Default (free, local) | Options |
 |---|---|---|
 | Ideas, your profile, breakdowns | Ollama, best model you've pulled | Claude in the chat (best) · Claude API: `ANTHROPIC_API_KEY` in `.env` |
-| Transcription, breakdowns | yt-dlp + ffmpeg + mlx-whisper + the local vision model | Instagram usually needs `INSTA_COOKIES_BROWSER=chrome` |
+| Transcription, breakdowns | yt-dlp + ffmpeg + Whisper (mlx-whisper on a Mac, faster-whisper elsewhere) + the local vision model | Instagram usually needs `INSTA_COOKIES_BROWSER=chrome` |
 | Editing | Remotion renderer, ffmpeg, rule-based director | Gemini (`GEMINI_API_KEY`) watches footage and reviews cuts · Higgsfield for 3D elements |
 
 See `.env.example` for every setting.

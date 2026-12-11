@@ -2,12 +2,12 @@
  * The Video Lab (editor/) is the editing half of Labs. It runs as its own server (port 4400);
  * Labs shows it in its Videos tab and can start it on demand.
  */
-import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { VIDEO_LAB } from "./store.ts";
 import { t } from "../shared/i18n.ts";
+import { spawnNpm } from "../shared/platform.ts";
 
 export const VIDEO_LAB_URL = process.env.VIDEO_LAB_URL ?? "http://localhost:4400";
 export const VIDEO_LAB_LOG = path.join(os.tmpdir(), "labs-video-lab.log");
@@ -46,7 +46,7 @@ export const startVideoLab = () =>
     if (await videoLabUp()) return true;
     if (!fs.existsSync(path.join(VIDEO_LAB, "package.json"))) throw new Error(t("Can't find the Video Lab in {dir}", { dir: VIDEO_LAB }));
     const out = fs.openSync(VIDEO_LAB_LOG, "a");
-    spawn("npm", ["run", "lab"], { cwd: VIDEO_LAB, detached: true, stdio: ["ignore", out, out], env: videoLabEnv() }).unref();
+    spawnNpm(["run", "lab"], { cwd: VIDEO_LAB, detached: true, stdio: ["ignore", out, out], env: videoLabEnv(), windowsHide: true }).unref();
     for (let i = 0; i < 60; i++) {
       await new Promise((r) => setTimeout(r, 1000));
       if (await videoLabUp()) return true;

@@ -76,7 +76,7 @@ export const speedClip = async (p: Project, i: number, factor: number): Promise<
   const inMs = Math.round(o.inMs);
   const outMs = Math.round(o.outMs);
   const id = `${o.footage.id}-x${String(factor).replace(".", "_")}-${inMs}-${outMs}`;
-  const rel = path.join(path.dirname(o.footage.file), `${id}.mp4`);
+  const rel = path.posix.join(path.posix.dirname(o.footage.file.replace(/\\/g, "/")), `${id}.mp4`);
   const abs = path.join(FOOTAGE_ROOT, rel);
   const exists = await fs.stat(abs).then(() => true).catch(() => false);
   if (!exists) {

@@ -68,4 +68,4 @@ Per video: a music bed (auto-ducked under speech), B-roll cutaways, extra sound 
 | `dashboard/` + `scripts/server.ts` | the monitor (live preview, decisions, notes, renders) |
 | `scripts/lab.ts` | CLI |
 
-Tools: ffmpeg, mlx-whisper (`whisper-large-v3-turbo`), PySceneDetect (via `uv tool`), DeepFilterNet, Remotion 4, Apple Vision (face tracker, compiled with `swiftc` on first use), librosa (beats, run through `uv`), Gemini API, Higgsfield CLI (`higgsfield auth login`).
+Tools: ffmpeg, Whisper `large-v3-turbo` (mlx-whisper on Apple silicon, faster-whisper on Windows/Linux), PySceneDetect (via `uv tool`), DeepFilterNet, Remotion 4, Apple Vision on a Mac (face tracker, subject cut-out, people matte; compiled with `swiftc` on first use) or MediaPipe and rembg elsewhere (`scripts/face/vision.py` through `uv`), librosa (beats, run through `uv`), Gemini API, Higgsfield CLI (`higgsfield auth login`).

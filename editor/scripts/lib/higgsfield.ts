@@ -16,10 +16,12 @@ import { ELEMENT_MODEL, ELEMENT_STYLES, type ElementStyle } from "../../brand/el
 import { LICENSES, type Asset } from "../../src/lab/library";
 import { cutout } from "./analyze";
 import { LIB_ROOT, upsertAsset } from "./library";
-import { BIN, FOOTAGE_ROOT, exec, probe, slugify } from "./store";
+import { commandFor } from "../../../shared/platform";
+import { exec, footageRel, probe, slugify } from "./store";
 
-const HF = path.join(BIN, "higgsfield");
-const rel = (abs: string) => path.relative(FOOTAGE_ROOT, abs);
+/** The Higgsfield CLI (`npm i -g @higgsfield/cli`): found on PATH, ~/.local/bin or npm's global folder. */
+const [HF, HF_PRE] = commandFor("higgsfield");
+const rel = footageRel;
 
 /** Every http(s) URL with an image/video extension anywhere in the CLI's JSON output. */
 const urlsIn = (x: unknown): string[] => {
@@ -40,7 +42,7 @@ const MODELS = [
 
 const hf = async (args: string[]) => {
   try {
-    const { stdout } = await exec(HF, [...args, "--wait", "--json"], { maxBuffer: 32 * 1024 * 1024, timeout: 15 * 60 * 1000 });
+    const { stdout } = await exec(HF, [...HF_PRE, ...args, "--wait", "--json"], { maxBuffer: 32 * 1024 * 1024, timeout: 15 * 60 * 1000 });
     try {
       return urlsIn(JSON.parse(stdout));
     } catch {

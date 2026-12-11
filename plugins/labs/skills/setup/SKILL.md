@@ -19,11 +19,12 @@ for d in "$(git rev-parse --show-toplevel 2>/dev/null)" "$LABS_HOME" "$(cat ~/.c
 
 ## 2. Install
 
-1. **Check the machine.** Run `uname -sm`, `node -v`, `git --version`, `brew --version`, `uv --version` and `ollama --version`.
-   - Labs needs Node 22+, git, Homebrew and uv.
+1. **Check the machine.** Run `uname -sm` (on Windows Claude Code runs commands in Git Bash, so this works there too; it prints `MINGW64_NT…` or `MSYS_NT…`), `node -v`, `git --version`, `uv --version` and `ollama --version`, plus `brew --version` on a Mac and `winget --version` on Windows.
+   - **Supported:** macOS on Apple silicon (fastest: captions and face tracking run on its GPU), Windows 10/11 x64 and Linux x64 (Ubuntu 22.04+, Debian 12, Fedora…). There, everything runs on the CPU: captions and face tracking take a few times longer, and an NVIDIA GPU speeds up captions. Intel Macs work like Linux. ARM Windows/Linux are untested. Say which applies before going on.
+   - Windows support hasn't been run on a real Windows machine yet: if something fails there, tell the user plainly, show the error and the doctor's fix.
+   - Labs needs **Node 22+ and git** everywhere. Plus: **Homebrew** on a Mac; **winget** on Windows (built in as "App Installer"; Chocolatey or Scoop also work); **curl** and `sudo` rights on Linux. `npm run setup` installs the rest (ffmpeg, uv, the Python tools).
+   - Missing Node or git: give the official route and ask before installing system tools yourself. Mac: `brew install node git`. Windows: `winget install OpenJS.NodeJS.LTS Git.Git` (then open a new terminal). Linux: Node from https://nodejs.org or NodeSource (distro packages are often too old), `sudo apt-get install git`.
    - Ollama is optional. It's the free local text model; without it, Claude writes the ideas in the chat.
-   - macOS on Apple silicon is the main target. On other systems the Ideas half works, but the video tools (mlx-whisper captions, face tracking) may not. Say so before going on.
-   - For anything missing, give the official install command and ask before installing system tools yourself.
 2. **Ask where to put it.** The default is `~/content-lab`. Then:
    ```bash
    git clone https://github.com/dpS1lence/content-lab "<folder>"
@@ -31,8 +32,10 @@ for d in "$(git rev-parse --show-toplevel 2>/dev/null)" "$LABS_HOME" "$(cat ~/.c
    mkdir -p ~/.config/labs && printf '%s\n' "<folder>" > ~/.config/labs/home
    ```
 3. **Install the local tools:** `npm run setup`, in the background.
-   - It installs ffmpeg, mlx-whisper, PySceneDetect, DeepFilterNet, yt-dlp and a local text model.
-   - It takes a while and downloads models. Tell the user, and carry on with step 3 meanwhile.
+   - It installs ffmpeg and uv (Homebrew / winget / apt, dnf or pacman), yt-dlp, the captions engine (mlx-whisper on Apple silicon, faster-whisper elsewhere), PySceneDetect, DeepFilterNet, face tracking (MediaPipe and rembg off a Mac), Ollama on Windows/Linux, and a local text model. On Linux it also installs the libraries video rendering needs.
+   - On Linux the system packages need `sudo`: if it can't ask for the password from the background, it lists the commands at the end. Give them to the user to run in their own terminal, then re-run `npm run setup`.
+   - On a Mac it doesn't install Ollama: point the user to https://ollama.com. Add `-- --no-ollama` to skip Ollama and the ~7 GB model.
+   - It takes a while and downloads models. Tell the user, and carry on with step 3 meanwhile. On Windows, a new terminal may be needed before the new tools are on PATH (Labs finds them anyway).
 
 ## 3. The workspace (the user's brand and data)
 

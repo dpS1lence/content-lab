@@ -1,14 +1,15 @@
 /**
  * Inspiration feed: paste a TikTok/Instagram/YouTube link (or drop a screen recording / screenshot).
- * Pipeline, all local and free: metadata (oEmbed / yt-dlp) → video → key frames (ffmpeg) → transcript (mlx-whisper)
+ * Pipeline, all local and free: metadata (oEmbed / yt-dlp) → video → key frames (ffmpeg) → transcript (Whisper: mlx on Apple silicon, faster-whisper elsewhere)
  * → what the vision model sees → a breakdown: hook, format, structure, why it works, how to steal it for the brand.
  */
 import { execFile } from "node:child_process";
 import { t } from "../shared/i18n.ts";
 import { LANG_NAME, config } from "../shared/workspace.ts";
+import { findTool, tool } from "../shared/platform.ts";
+import { TRANSCRIBER, transcribe as whisper, transcriberReady } from "../shared/transcribe.ts";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { brandContext } from "./knowledge.ts";
@@ -17,16 +18,16 @@ import { inspoDir, listInspo, loadInspo, log, newInspoId, now, saveInspo } from 
 import type { Inspo } from "./types.ts";
 
 const run = promisify(execFile);
-const BIN = (name: string) => [path.join(os.homedir(), ".local/bin", name), `/opt/homebrew/bin/${name}`, `/usr/local/bin/${name}`].find((p) => fs.existsSync(p)) ?? name;
+const BIN = tool;
 const exists = (p: string) => fs.existsSync(p);
 
 export const platformOf = (url: string): Inspo["platform"] =>
   /tiktok\.com/.test(url) ? "tiktok" : /instagram\.com/.test(url) ? "instagram" : /youtu\.?be/.test(url) ? "youtube" : "other";
 
 export const toolStatus = () => ({
-  ytdlp: exists(BIN("yt-dlp")),
-  ffmpeg: exists(BIN("ffmpeg")),
-  whisper: exists(BIN("mlx_whisper")),
+  ytdlp: !!findTool("yt-dlp"),
+  ffmpeg: !!findTool("ffmpeg"),
+  whisper: transcriberReady(),
 });
 
 const download = async (url: string, file: string) => {
@@ -100,8 +101,8 @@ const transcribe = async (x: Inspo) => {
   if (!x.video || !toolStatus().whisper) return;
   const dir = inspoDir(x.id);
   try {
-    await run(BIN("mlx_whisper"), [path.join(dir, x.video), "--model", "mlx-community/whisper-large-v3-turbo", "--output-format", "txt", "--output-dir", dir, "--output-name", "transcript"], { timeout: 300_000 });
-    x.transcript = (await fsp.readFile(path.join(dir, "transcript.txt"), "utf8")).trim();
+    // mlx-whisper on Apple silicon, faster-whisper elsewhere (shared/transcribe.ts); CPU needs more time.
+    x.transcript = (await whisper(path.join(dir, x.video), dir, { timeoutMs: TRANSCRIBER === "mlx" ? 300_000 : 900_000 })).text.trim();
   } catch {
     /* no speech or no model: fine */
   }

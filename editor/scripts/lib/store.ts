@@ -1,18 +1,21 @@
 /** Node-side project store, shared by the lab CLI and the dashboard API. */
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import { t } from "../../../shared/i18n.ts";
 import { promisify } from "node:util";
 import { Project, type Word } from "../../src/lab/schema";
 import { BRAND, FOOTAGE_ROOT, PROJECTS, linkWorkspace } from "../../../shared/workspace";
+import { USER_BIN, toRel, tool } from "../../../shared/platform";
+import { transcribe } from "../../../shared/transcribe";
 
 export const exec = promisify(execFile);
 export const REPO = path.resolve(import.meta.dirname, "../..");
 export { FOOTAGE_ROOT, PROJECTS };
 linkWorkspace();
-export const BIN = path.join(os.homedir(), ".local", "bin");
+export const BIN = USER_BIN;
+/** A footage file's path as stored in project/library JSON: relative to the footage folder, with "/" on every system. */
+export const footageRel = (abs: string) => toRel(FOOTAGE_ROOT, abs);
 
 export const projectDir = (id: string) => path.join(PROJECTS, id);
 export const footageDir = (id: string) => path.join(FOOTAGE_ROOT, id);
@@ -225,10 +228,10 @@ export const ingest = async (p: Project, files: string[], kind?: Project["footag
     const base = slugify(path.basename(src, path.extname(src))) || "clip";
     let fid = base;
     for (let n = 2; footage.some((f) => f.id === fid); n++) fid = `${base}-${n}`;
-    const rel = path.join(p.id, "raw", `${fid}${path.extname(src).toLowerCase()}`);
+    const rel = path.posix.join(p.id, "raw", `${fid}${path.extname(src).toLowerCase()}`);
     await fs.copyFile(src, path.join(FOOTAGE_ROOT, rel));
     const smooth = (await probe(path.join(FOOTAGE_ROOT, rel))).hasVideo ? await conform(path.join(FOOTAGE_ROOT, rel)) : path.join(FOOTAGE_ROOT, rel);
-    const relUsed = path.relative(FOOTAGE_ROOT, smooth);
+    const relUsed = footageRel(smooth);
     const info = await probe(smooth);
     footage.push({
       id: fid,
@@ -242,8 +245,6 @@ export const ingest = async (p: Project, files: string[], kind?: Project["footag
   }
   return saveProject({ ...p, footage, status: p.status === "idea" || p.status === "script" ? "filmed" : p.status });
 };
-
-const MODEL = process.env.LAB_WHISPER_MODEL ?? "mlx-community/whisper-large-v3-turbo";
 
 /** Brand vocabulary: primes Whisper and fixes known mis-hearings (brand/vocabulary.json). */
 const loadVocab = async (): Promise<{ prompt: string; replace: Record<string, string> }> =>
@@ -278,7 +279,7 @@ export const prep = async (p: Project, opts: { force?: boolean; log?: (s: string
     if (f.kind !== "audio" && (opts.force || !(await exists(path.join(out, "poster.jpg"))))) {
       log(`[${f.id}] poster + scenes`);
       await exec("ffmpeg", ["-v", "error", "-y", "-ss", "0.3", "-i", src, "-frames:v", "1", "-vf", "scale=540:-2", "-q:v", "3", path.join(out, "poster.jpg")]);
-      await exec(path.join(BIN, "scenedetect"), ["-q", "-i", src, "-o", out, "detect-adaptive", "list-scenes", "-f", "scenes.csv", "save-images", "-n", "1", "--width", "360", "-o", path.join(out, "scenes")]).catch((e) =>
+      await exec(tool("scenedetect"), ["-q", "-i", src, "-o", out, "detect-adaptive", "list-scenes", "-f", "scenes.csv", "save-images", "-n", "1", "--width", "360", "-o", path.join(out, "scenes")]).catch((e) =>
         log(`[${f.id}] scene detection skipped: ${e.message.split("\n")[0]}`),
       );
     }
@@ -289,13 +290,9 @@ export const prep = async (p: Project, opts: { force?: boolean; log?: (s: string
     const vocab = await loadVocab();
     const wav = path.join(out, "audio.wav");
     await exec("ffmpeg", ["-v", "error", "-y", "-i", src, "-vn", "-ac", "1", "-ar", "16000", wav]);
-    await exec(
-      path.join(BIN, "mlx_whisper"),
-      [wav, "--model", MODEL, "--language", p.language, "--initial-prompt", vocab.prompt, "--word-timestamps", "True", "--output-format", "all", "--output-dir", out, "--output-name", "transcript", "--verbose", "False", "--condition-on-previous-text", "False"],
-      { maxBuffer: 64 * 1024 * 1024 },
-    );
-    const j = JSON.parse(await fs.readFile(path.join(out, "transcript.json"), "utf8"));
-    const words: Word[] = j.segments.flatMap((s: { words?: { word: string; start: number; end: number; probability?: number }[] }) =>
+    // mlx-whisper on Apple silicon, faster-whisper elsewhere (shared/transcribe.ts): the same JSON either way.
+    const j = await transcribe(wav, out, { language: p.language, prompt: vocab.prompt, words: true });
+    const words: Word[] = j.segments.flatMap((s) =>
       (s.words ?? []).map((w) => ({
         text: w.word,
         startMs: Math.round(w.start * 1000),

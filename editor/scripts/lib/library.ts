@@ -5,7 +5,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Asset, LIBRARY_DIR, LICENSES, type License } from "../../src/lab/library";
-import { FOOTAGE_ROOT, exec, probe, slugify } from "./store";
+import { FOOTAGE_ROOT, exec, footageRel, probe, slugify } from "./store";
 
 export const LIB_ROOT = path.join(FOOTAGE_ROOT, LIBRARY_DIR);
 const INDEX = path.join(LIB_ROOT, "library.json");
@@ -69,7 +69,7 @@ const dl = async (url: string, dest: string) => {
   await fs.mkdir(path.dirname(dest), { recursive: true });
   await fs.writeFile(dest, Buffer.from(await r.arrayBuffer()));
 };
-const rel = (abs: string) => path.relative(FOOTAGE_ROOT, abs);
+const rel = footageRel;
 const thumbOf = async (abs: string, at = 0.5) => {
   const out = abs.replace(/\.[^.]+$/, ".thumb.jpg");
   await exec("ffmpeg", ["-v", "error", "-y", "-ss", String(at), "-i", abs, "-frames:v", "1", "-vf", "scale=360:-2", "-q:v", "4", out]);

@@ -16,6 +16,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { linkDir, linksTo } from "./platform.ts";
 
 export const ROOT = path.resolve(import.meta.dirname, "..");
 export const EDITOR = path.join(ROOT, "editor");
@@ -90,13 +91,13 @@ const link = (target: string, at: string) => {
   fs.mkdirSync(target, { recursive: true });
   try {
     if (fs.lstatSync(at).isSymbolicLink()) {
-      if (fs.readlinkSync(at) === target) return;
+      if (linksTo(at, target)) return;
       fs.unlinkSync(at);
     } else return console.warn(`${at} is a real folder, not a link: leaving it alone.`);
   } catch {
     /* doesn't exist yet */
   }
-  fs.symlinkSync(target, at);
+  linkDir(target, at);
 };
 
 const writeIfChanged = (f: string, text: string) => {

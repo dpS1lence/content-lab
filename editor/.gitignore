@@ -6,7 +6,7 @@ dist
 # Ignore the output video from Git but not videos you import into src/.
 out
 
-# prep.sh working files
+# work files: compiled vision tools, downloaded models
 work
 
 # footage symlink + renders

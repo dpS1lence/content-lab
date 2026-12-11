@@ -1,7 +1,8 @@
 /**
  * Footage + music analysis for the rhythm engine and face tracking (Node side).
  *  - energy:  speech loudness envelope from ffmpeg PCM (50 ms hop)
- *  - faces:   Apple Vision tracker (scripts/face/face.swift, compiled once into work/bin/face)
+ *  - faces:   Apple Vision tracker on a Mac (scripts/face/face.swift, compiled once into work/bin/face);
+ *             MediaPipe elsewhere (scripts/face/vision.py through uv), same output
  *  - beats:   librosa via uv (scripts/beats.py): bpm, beats, downbeats, drops of a music asset
  * Results: projects/<id>/analysis/<footageId>.json (small, in git) and asset.music (library index).
  */
@@ -9,6 +10,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { FootageAnalysis, type Analysis } from "../../src/lab/analysis";
+import { IS_MAC, tool } from "../../../shared/platform";
 import type { Footage, Project } from "../../src/lab/schema";
 import { loadLibrary, upsertAsset } from "./library";
 import { FOOTAGE_ROOT, REPO, exec, projectDir, workDir } from "./store";
@@ -59,7 +61,7 @@ export const energyEnvelope = (abs: string): Promise<number[]> =>
   });
 
 /** Compile a Vision tool from scripts/face/<name>.swift once (swiftc ships with Xcode / the command line tools). */
-export const swiftTool = async (name: "face" | "cutout") => {
+export const swiftTool = async (name: VisionTool) => {
   const bin = path.join(REPO, "work", "bin", name);
   const src = path.join(REPO, `scripts/face/${name}.swift`);
   const [b, s] = await Promise.all([fs.stat(bin).catch(() => null), fs.stat(src)]);
@@ -69,11 +71,29 @@ export const swiftTool = async (name: "face" | "cutout") => {
   }
   return bin;
 };
-const faceBin = () => swiftTool("face");
+type VisionTool = "face" | "cutout" | "people";
+/** Python packages for the non-Apple version of each tool (scripts/face/vision.py). */
+const PY_DEPS: Record<VisionTool, string[]> = { face: ["mediapipe>=0.10.14,<0.11"], cutout: ["rembg[cpu]>=2.0.60,<3", "pillow"], people: ["rembg[cpu]>=2.0.60,<3", "pillow"] };
 
-/** Cut the subject out of an image (Vision foreground mask), cropped to it, as a transparent PNG. */
+/**
+ * Run a vision tool and return its stdout. Apple Vision (Swift) on a Mac; on Windows/Linux, or on a Mac
+ * without Xcode's command line tools, the Python version (MediaPipe / rembg via uv, models fetched once).
+ */
+export const visionTool = async (name: VisionTool, args: string[]) => {
+  const big = { maxBuffer: 64 * 1024 * 1024 };
+  if (IS_MAC) {
+    const bin = await swiftTool(name).catch(() => null);
+    if (bin) return (await exec(bin, args, big)).stdout;
+  }
+  const py = path.join(REPO, "scripts/face/vision.py");
+  const extra = name === "face" ? [path.join(REPO, "work", "models")] : [];
+  const deps = PY_DEPS[name].flatMap((d) => ["--with", d]);
+  return (await exec(tool("uv"), ["run", "--quiet", "--python", "3.12", ...deps, py, name, ...args, ...extra], { ...big, timeout: 30 * 60 * 1000 })).stdout;
+};
+
+/** Cut the subject out of an image (Vision foreground mask / rembg), cropped to it, as a transparent PNG. */
 export const cutout = async (src: string, out: string) => {
-  await exec(await swiftTool("cutout"), [src, out]);
+  await visionTool("cutout", [src, out]);
   return out;
 };
 
@@ -82,7 +102,7 @@ export const cutout = async (src: string, out: string) => {
  * < 0.35 = blink), since eye shape differs between people and lenses.
  */
 export const trackFaces = async (abs: string): Promise<NonNullable<FootageAnalysis["faces"]>> => {
-  const { stdout } = await exec(await faceBin(), [abs, String(FACE_HOP_MS)], { maxBuffer: 64 * 1024 * 1024 });
+  const stdout = await visionTool("face", [abs, String(FACE_HOP_MS)]);
   const raw = JSON.parse(stdout) as { hopMs: number; samples: ([number, number, number, number, number] | null)[] };
   const eyes = raw.samples.flatMap((s) => (s && s[4] > 0 ? [s[4]] : [])).sort((a, b) => a - b);
   const usual = eyes[Math.floor(eyes.length * 0.6)] ?? 0.3;
@@ -127,7 +147,7 @@ export const analyzeMusic = async (assetId: string, opts: { force?: boolean } = 
   await fs.mkdir(path.dirname(tmp), { recursive: true });
   await exec("ffmpeg", ["-v", "error", "-y", "-i", path.join(FOOTAGE_ROOT, a.file), "-ac", "1", "-ar", "22050", tmp]);
   try {
-    const { stdout } = await exec("uv", ["run", "--quiet", "--python", "3.12", "--with", "librosa", path.join(REPO, "scripts/beats.py"), tmp], { maxBuffer: 16 * 1024 * 1024 });
+    const { stdout } = await exec(tool("uv"), ["run", "--quiet", "--python", "3.12", "--with", "librosa", path.join(REPO, "scripts/beats.py"), tmp], { maxBuffer: 16 * 1024 * 1024 });
     return upsertAsset({ ...a, music: JSON.parse(stdout) });
   } finally {
     await fs.rm(tmp, { force: true });

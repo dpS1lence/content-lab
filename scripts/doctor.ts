@@ -10,21 +10,16 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { t } from "../shared/i18n.ts";
+import { APPLE_SILICON, FFMPEG_MIN, IS_MAC, IS_WIN, PLATFORM_NAME, commandFor, ffmpegMajor, findTool } from "../shared/platform.ts";
+import { TRANSCRIBER, WHISPER_MODEL } from "../shared/transcribe.ts";
 import { EXAMPLE, FOOTAGE_ROOT, LANG, WS, config } from "../shared/workspace.ts";
 
 const run = promisify(execFile);
-const BIN = path.join(os.homedir(), ".local", "bin");
 
-/** A tool on PATH or in ~/.local/bin (where uv and setup put them). */
-const tool = async (name: string): Promise<string | null> => {
-  const local = path.join(BIN, name);
-  if (fs.existsSync(local)) return local;
-  try {
-    return (await run("which", [name])).stdout.trim() || null;
-  } catch {
-    return null;
-  }
-};
+/** A tool on PATH, in ~/.local/bin (where uv and setup put them) or where this system's installers do. */
+const tool = async (name: string): Promise<string | null> => findTool(name);
+/** How to install a system tool here. */
+const sys = (o: { mac: string; win: string; linux: string }) => (IS_MAC ? o.mac : IS_WIN ? o.win : o.linux);
 /** The command exits 0 (its output is thrown away: some print tokens). */
 const succeeds = async (cmd: string, args: string[]) => run(cmd, args, { timeout: 15_000 }).then(
   () => true,
@@ -39,19 +34,30 @@ const check = (ok: boolean, level: Exclude<Level, "ok">, what: string, fix: stri
 
 // ── Tools ───────────────────────────────────────────────────────────────
 section = t("Tools");
+add("ok", t("System: {s}", { s: `${PLATFORM_NAME}, ${os.arch()}` }));
 const node = Number(process.versions.node.split(".")[0]);
 check(node >= 22, "needed", t("Node {v}", { v: process.versions.node }), t("Install Node 22 or newer"));
-check(!!(await tool("ffmpeg")) && !!(await tool("ffprobe")), "needed", "ffmpeg", "brew install ffmpeg");
-check(!!(await tool("uv")), "needed", t("uv (installs and runs the Python helpers)"), "brew install uv");
-check(!!(await tool("mlx_whisper")), "needed", t("mlx-whisper (transcription and captions)"), "npm run setup");
-const whisperModel = process.env.LAB_WHISPER_MODEL ?? "mlx-community/whisper-large-v3-turbo";
-const hfCache = path.join(process.env.HF_HOME ?? path.join(os.homedir(), ".cache", "huggingface"), "hub", `models--${whisperModel.replace("/", "--")}`);
-if (fs.existsSync(hfCache)) add("ok", t("Whisper model {m}", { m: whisperModel }));
-else add("ok", t("Whisper model {m}: downloads on the first transcription (~1.6 GB)", { m: whisperModel }));
+const ffv = (await tool("ffprobe")) ? ffmpegMajor() : null;
+if (ffv !== null && ffv < FFMPEG_MIN) add("needed", t("ffmpeg {v} is too old (Labs needs {min} or newer)", { v: ffv, min: FFMPEG_MIN }), sys({ mac: "brew upgrade ffmpeg", win: "winget upgrade --id Gyan.FFmpeg -e", linux: "npm run setup (puts a current ffmpeg in ~/.local/bin)" }));
+else check(ffv !== null, "needed", "ffmpeg", sys({ mac: "brew install ffmpeg", win: "winget install --id Gyan.FFmpeg -e", linux: "sudo apt-get install ffmpeg" }));
+const hasUv = !!(await tool("uv"));
+check(hasUv, "needed", t("uv (installs and runs the Python helpers)"), sys({ mac: "brew install uv", win: "winget install --id astral-sh.uv -e", linux: "curl -LsSf https://astral.sh/uv/install.sh | sh" }));
+if (TRANSCRIBER === "mlx") check(!!(await tool("mlx_whisper")), "needed", t("mlx-whisper (transcription and captions)"), "npm run setup");
+else {
+  // faster-whisper runs through uv (editor/scripts/transcribe.py): ready when uv is.
+  check(hasUv, "needed", t("faster-whisper (transcription and captions, through uv)"), "npm run setup");
+  add("ok", APPLE_SILICON ? t("Transcription forced to faster-whisper (LAB_TRANSCRIBER)") : t("Transcription runs on the CPU (or an NVIDIA GPU with CUDA): slower than a Mac with Apple silicon"));
+}
+// mlx-community/x → models--mlx-community--x; faster-whisper's "large-v3-turbo" → models--mobiuslabsgmbh--faster-whisper-large-v3-turbo
+const repo = WHISPER_MODEL.includes("/") ? WHISPER_MODEL : WHISPER_MODEL === "large-v3-turbo" || WHISPER_MODEL === "turbo" ? "mobiuslabsgmbh/faster-whisper-large-v3-turbo" : `Systran/faster-whisper-${WHISPER_MODEL}`;
+const hfCache = path.join(process.env.HF_HOME ?? path.join(os.homedir(), ".cache", "huggingface"), "hub", `models--${repo.replace("/", "--")}`);
+if (fs.existsSync(hfCache)) add("ok", t("Whisper model {m}", { m: WHISPER_MODEL }));
+else add("ok", t("Whisper model {m}: downloads on the first transcription (~1.6 GB)", { m: WHISPER_MODEL }));
 check(!!(await tool("yt-dlp")), "optional", t("yt-dlp (downloads links saved as inspiration)"), "npm run setup");
 check(!!(await tool("scenedetect")), "optional", t("PySceneDetect (finds the shots in imported footage)"), "npm run setup");
 check(!!(await tool("deep-filter")), "optional", t("DeepFilterNet (AI noise removal; without it ffmpeg cleans the voice)"), "npm run setup");
-if (process.platform === "darwin") check(await succeeds("xcrun", ["--find", "swiftc"]), "optional", t("Swift (face tracking with Apple Vision)"), "xcode-select --install");
+if (IS_MAC) check(await succeeds("xcrun", ["--find", "swiftc"]), "optional", t("Swift (face tracking with Apple Vision)"), "xcode-select --install");
+else check(hasUv, "optional", t("Face tracking and cut-outs (MediaPipe and rembg, through uv)"), "npm run setup");
 
 // ── Engines ─────────────────────────────────────────────────────────────
 section = t("Engines");
@@ -64,11 +70,16 @@ const want = process.env.LLM_PROVIDER ?? "auto";
 const claude = !!process.env.ANTHROPIC_API_KEY;
 if ((want === "claude" || (want === "auto" && !ollama.length)) && claude) add("ok", t("Text model: {p} {m}", { p: "Claude API", m: "" }).trim());
 else if (want !== "claude" && ollama.length) add("ok", t("Text model: {p} {m}", { p: "Ollama", m: ollama.slice(0, 3).join(", ") + (ollama.length > 3 ? ", …" : "") }));
-else add("needed", t("Text model"), want === "claude" ? t("Add ANTHROPIC_API_KEY to .env") : t("Start Ollama and pull a model: ollama pull gemma4:12b"));
+else
+  add(
+    "needed",
+    t("Text model"),
+    want === "claude" ? t("Add ANTHROPIC_API_KEY to .env") : (await tool("ollama")) ? t("Start Ollama and pull a model: ollama pull gemma4:12b") : t("Install Ollama ({how}), then: ollama pull gemma4:12b", { how: sys({ mac: "https://ollama.com", win: "winget install --id Ollama.Ollama -e", linux: "curl -fsSL https://ollama.com/install.sh | sh" }) }),
+  );
 add("ok", t("Sketches: Pollinations (free, online) or built-in stick figures"));
-const hf = await tool("higgsfield");
+const hf = (await tool("higgsfield")) && commandFor("higgsfield");
 if (!hf) add("optional", t("Higgsfield CLI (3D elements beside the speaker; uses your credits)"), "npm i -g @higgsfield/cli && higgsfield auth login");
-else check(await succeeds(hf, ["auth", "token"]), "optional", t("Higgsfield CLI, logged in"), "higgsfield auth login");
+else check(await succeeds(hf[0], [...hf[1], "auth", "token"]), "optional", t("Higgsfield CLI, logged in"), "higgsfield auth login");
 
 // ── Workspace ───────────────────────────────────────────────────────────
 section = t("Workspace");
