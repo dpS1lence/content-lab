@@ -6,6 +6,7 @@ import { autoZooms, direct } from "./director";
 import type { Analysis } from "./analysis";
 import { faceBoxDuring } from "./framing";
 import { musicOffsetMs, payoffMs, timelineBeats } from "./music";
+import { ON_BEAT_MS, beatCuts } from "./onbeat";
 import { autoPlace, overlayBoxes } from "./place";
 import { shotVariety } from "./rhythm";
 
@@ -100,6 +101,7 @@ export const analyze = (
     ...shots.map((s) => s.startMs),
     ...o.lowerThirds.map((x) => x.atMs),
     ...o.stickers.map((x) => x.atMs),
+    ...o.graphics.flatMap((x) => [x.atMs, x.atMs + x.durationMs]),
     ...o.callouts.map((x) => x.atMs),
     ...o.titleCards.map((x) => x.atMs),
     ...[...o.zooms, ...autoZooms(project, transcripts)].flatMap((x) => [x.atMs, x.atMs + x.durationMs - 800]),
@@ -115,6 +117,20 @@ export const analyze = (
     title: `Longest stretch without a visual change: ${sec(longest)}`,
     detail: `${changes.length - 1} visual changes in ${sec(body)} (target: one every 2-4s).`,
   });
+
+  // Clip cuts against the music's beat (camera moves inside a clip already snap to it).
+  const cuts = beatCuts(project, transcripts, assets ?? {}, analysis);
+  if (cuts.length >= 2) {
+    const on = cuts.filter((c) => Math.abs(c.offMs) <= ON_BEAT_MS).length;
+    const movable = cuts.filter((c) => c.moveMs).length;
+    // Clips someone arranged by hand are a choice, not a mistake.
+    add({
+      id: "beat",
+      level: movable && !project.cut.manual ? "warn" : "ok",
+      title: `${on} of ${cuts.length} clip cuts land on the beat`,
+      detail: movable ? `${movable} more can, without touching a word: \`lab onbeat <id>\`.` : "The rest are held by speech.",
+    });
+  }
 
   // Captions
   add(

@@ -186,7 +186,7 @@ export const HOOK_SCHEMA = O({
 });
 
 /* ── prompts ─────────────────────────────────────────────────────────── */
-export const projectContext = (p: Project, transcripts: Record<string, Word[]>) => {
+export const projectContext = (p: Project, transcripts: Record<string, Word[]>, editingRules = "") => {
   const f = FUNNEL[p.strategy.funnel];
   const words = outputWords(p, transcripts).map((w) => w.text.trim()).join(" ");
   return [
@@ -196,6 +196,7 @@ export const projectContext = (p: Project, transcripts: Record<string, Word[]>) 
     p.strategy.script.length ? `Script beats: ${p.strategy.script.map((l) => `[${l.beat}] ${l.text}`).join(" | ")}` : "",
     words ? `Spoken words (after the cut): ${words}` : "",
     `House rules: on-screen text is only the hook (first ~2.6 s) and burned-in captions; re-hooks come from structure, snap zooms and sound, not text cards. Target 20-45 s. B-roll should be the speaker's own product footage or app screens; premium 3D/glass elements can pop in beside the face.`,
+    editingRules ? `This creator's own editing rules (never suggest a fix that breaks one):\n${editingRules}` : "",
   ]
     .filter(Boolean)
     .join("\n");

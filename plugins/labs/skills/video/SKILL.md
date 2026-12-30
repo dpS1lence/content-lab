@@ -35,4 +35,6 @@ Read three files in full, and follow them:
 2. Make sure Labs is running (http://localhost:4500). If it isn't, start `npm run labs` in the background. The user follows along at Videos → the video → **Preview**.
 3. Run `npm run edit -- start <id>`. Then work through the steps in `editor/CLAUDE.md` exactly as written there.
 
+4. Save what you learn about their taste with `npm run edit -- rules add` (see "Learn from every video" in `editor/CLAUDE.md`), so the next video starts from it.
+
 Never pick music, B-roll or the ending yourself. These are always the creator's choice, sent as decisions in the monitor.
