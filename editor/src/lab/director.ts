@@ -179,7 +179,7 @@ const classic = (project: Project, transcripts: Record<string, Word[]>, analysis
     });
 };
 
-export type Zoom = { atMs: number; durationMs: number; scale: number; x: number; y: number; easeInMs?: number; easeOutMs?: number };
+export type Zoom = { atMs: number; durationMs: number; scale: number; x: number; y: number; easeInMs?: number; easeOutMs?: number; track?: { ms: number; x: number; y?: number }[] };
 
 /**
  * Smooth mode: an eased zoom-in on every emphasis word, held to the end of its sentence (max 3 s),

@@ -11,6 +11,34 @@ export const FORMATS = ["vertical", "site", "square", "horizontal"] as const;
 /** The frame a video is made in (picked on ＋ New video); renders, the preview and the timeline follow it. */
 export const FRAMES = ["vertical", "horizontal"] as const;
 
+/** Number graphics (overlays.graphics kinds drawn by src/ds/Numbers.tsx): their `props`, checked on every save. */
+export const NUMBER_KINDS = ["counter", "bars", "line"] as const;
+export type NumberKind = (typeof NUMBER_KINDS)[number];
+export const isNumberKind = (k: string): k is NumberKind => (NUMBER_KINDS as readonly string[]).includes(k);
+
+const Shared = {
+  /** Center in frame fractions; unset = auto-placed clear of the face and the captions. */
+  x: z.number().optional(),
+  y: z.number().optional(),
+  /** Card width in px at 1080 wide. */
+  size: z.number().positive().optional(),
+  /** Written around every value: "€", "%", " h"… */
+  prefix: z.string().default(""),
+  suffix: z.string().default(""),
+  decimals: z.number().int().min(0).max(3).default(0),
+};
+
+export const NUMBER_PROPS = {
+  counter: z.object({ ...Shared, from: z.number().default(0), to: z.number(), label: z.string().optional() }),
+  bars: z.object({
+    ...Shared,
+    title: z.string().optional(),
+    items: z.array(z.object({ label: z.string(), value: z.number().min(0), highlight: z.boolean().optional() })).min(2).max(5),
+  }),
+  line: z.object({ ...Shared, title: z.string().optional(), points: z.array(z.number()).min(2).max(60), startLabel: z.string().optional(), endLabel: z.string().optional() }),
+} as const;
+export type NumberProps<K extends NumberKind> = z.infer<(typeof NUMBER_PROPS)[K]>;
+
 export const Word = z.object({
   text: z.string(),
   startMs: z.number(),
@@ -33,7 +61,7 @@ export const Footage = z.object({
   /** The untouched file when `file` is a processed copy (voice-enhanced). */
   original: z.string().optional(),
   /** Voice enhancement preset applied to `file` (scripts/lib/voice.ts). */
-  voice: z.enum(["natural", "broadcast"]).optional(),
+  voice: z.enum(["natural", "broadcast", "level"]).optional(),
   /** External microphone recording aligned to this clip (same start and length), used instead of the camera's sound (`lab mic`). */
   mic: z.string().optional(),
   /** Color match baked into `file` by `lab match`: channel gains (white balance) + gamma (exposure). */
@@ -46,6 +74,8 @@ export const Footage = z.object({
   syncTo: z.object({ footageId: z.string(), offsetMs: z.number() }).optional(),
   /** A speed copy (`lab speed` / the timeline's speed buttons): this file is `footageId` [inMs, outMs) played at `factor`. */
   speedOf: z.object({ footageId: z.string(), inMs: z.number(), outMs: z.number(), factor: z.number() }).optional(),
+  /** The file already has captions burned in: the video adds none of its own over this footage. */
+  burnedCaptions: z.boolean().optional(),
   /** Eye line for this clip only (frame fraction), overriding director.eyeLine: lines heads up across angles filmed at different heights. */
   eyeLine: z.number().optional(),
   /** Keep this clip's picture as filmed: the director never zooms, punches in or moves the camera on it. */
@@ -126,6 +156,8 @@ export const Overlays = z.object({
       ...Timed, scale: z.number().default(1.15), x: z.number().default(0.5), y: z.number().default(0.4),
       /** Ease in/out lengths (default 600/800 ms); 0 snaps, like a cut to a new framing. */
       easeInMs: z.number().optional(), easeOutMs: z.number().optional(),
+      /** Camera tracking: keyframes of the zoom's center (ms from the zoom's start), interpolated linearly; overrides x/y between them. */
+      track: z.array(z.object({ ms: z.number(), x: z.number(), y: z.number().optional() })).optional(),
     }))
     .default([]),
   titleCards: z.array(z.object({ ...Timed, eyebrow: z.string().optional(), title: z.string() })).default([]),
@@ -236,7 +268,9 @@ export const Overlays = z.object({
    * question = an Instagram-style question sticker (src/ds/Stickers.tsx) in place of the interviewer's voice; text = plain
    * Instagram "Classic" text (POV lines); blooper = the picture freezes (punch-in, less color) for the whole
    * duration while the clip's sound plays on, and a red tape label slams across it (props: label, sub, y,
-   * freeze: false keeps the picture moving). `props` go to the scene.
+   * freeze: false keeps the picture moving); counter / bars / line = a number that counts up, bars that grow, a line
+   * that draws itself, on a glass card beside the speaker (src/ds/Numbers.tsx; props in NUMBER_PROPS; leave x/y unset
+   * to auto-place). `props` go to the scene. Every graphic by name, with an example: `lab moves` (src/lab/moves.ts).
    */
   /**
    * In-scene effects (src/ds/InScene.tsx): composited into one clip's footage, behind the people, moving with
@@ -269,7 +303,11 @@ export const Overlays = z.object({
     )
     .default([]),
   graphics: z
-    .array(z.object({ ...Timed, kind: z.enum(["route", "split", "meaning", "location", "question", "text", "blooper", "logos"]), props: z.record(z.string(), z.any()).default({}) }))
+    .array(z.object({ ...Timed, kind: z.enum(["route", "split", "meaning", "location", "question", "text", "blooper", "logos", ...NUMBER_KINDS]), props: z.record(z.string(), z.any()).default({}) }).superRefine((g, ctx) => {
+      if (!isNumberKind(g.kind)) return;
+      const r = NUMBER_PROPS[g.kind].safeParse(g.props);
+      if (!r.success) for (const i of r.error.issues) ctx.addIssue({ ...i, path: ["props", ...i.path] });
+    }))
     .default([]),
   /**
    * Explainers (src/ds/Explainer.tsx): the speaker shrinks into a circle at the top while the story is drawn below.

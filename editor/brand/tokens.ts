@@ -139,6 +139,39 @@ export const element = {
   faceClear: 0.04,
 } as const;
 
+/**
+ * Number graphics (src/ds/Numbers.tsx): a count-up, bars or a line that draws itself, on a glass card beside the
+ * speaker. Sizes in px at 1080 wide, times in frames at 30 fps.
+ */
+export const numbers = {
+  /** Card width per kind (`props.size` overrides it). */
+  width: { counter: 470, bars: 580, line: 580 },
+  pad: 34,
+  value: 128,
+  tipValue: 72,
+  /** Read on a phone at arm's length: never below ~40 px. */
+  title: 44,
+  label: 42,
+  barHeight: 30,
+  barGap: 26,
+  plotHeight: 210,
+  stroke: 9,
+  /** The numbers start once the card has landed, and are read for at least `hold` before it leaves. */
+  startAt: 7,
+  hold: 24,
+  /** Count / draw length: a share of the time on screen, never longer than `maxRun`. */
+  run: 0.5,
+  maxRun: 45,
+  stagger: 5,
+  /** The value's bump when it lands. */
+  landScale: 1.09,
+  landFrames: 9,
+  exitFrames: 7,
+  /** Darker than the element card: thin lines and small labels have to read over a white wall. */
+  bg: "rgba(15,23,42,0.64)",
+  track: "rgba(255,255,255,0.16)",
+} as const;
+
 /** Frame formats the lab exports. */
 export const formats = {
   vertical: { width: 1080, height: 1920 }, // Reels / TikTok / Shorts

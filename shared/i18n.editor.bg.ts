@@ -22,5 +22,11 @@ const bg: Record<string, string> = {
   "Marked as posted: {url}": "Отбелязано като публикувано: {url}",
   "This token can't reach your Instagram account. Pages it sees: {pages}. Missing permissions: {need}. In Graph API Explorer, Get User Access Token again with these permissions, and in Meta's popup choose your business, your Facebook page and your Instagram account (“Opt in to all current and future…” is fine).": "Токенът не стига до профила ти в Instagram. Страници, които вижда: {pages}. Липсващи разрешения: {need}. В Graph API Explorer натисни отново Get User Access Token с тези разрешения и в прозореца на Meta избери бизнеса си, Facebook страницата и профила в Instagram („Opt in to all current and future…“ е наред).",
   "none": "няма",
+  "How you like your videos edited": "Как обичаш да са монтирани видеата ти",
+  "Learned from your picks and notes. Claude reads this before every edit. Change or delete anything.": "Научено от изборите и бележките ти. Claude го чете преди всеки монтаж. Променяй и трий каквото искаш.",
+  "Always": "Винаги",
+  "You like": "Харесваш",
+  "Avoid": "Избягвай",
+  "Cuts on the beat ({n})": "Срезове в такт ({n})",
 };
 export default bg;

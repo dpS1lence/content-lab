@@ -82,7 +82,8 @@ export const VOICE_PRESETS = {
     "alimiter=limit=0.95:level=disabled:latency=1",
   ],
 } as const;
-export type VoicePreset = keyof typeof VOICE_PRESETS | "off";
+/** `level`: loudness only (one gain to TARGET_LUFS + a peak limiter), for footage that must keep its own sound. */
+export type VoicePreset = keyof typeof VOICE_PRESETS | "level" | "off";
 
 /** DeepFilterNet's command (deep-filter, deep-filter.exe on Windows), from ~/.local/bin, PATH or Homebrew. */
 const deepFilter = async () => findTool("deep-filter");
@@ -91,7 +92,7 @@ const deepFilter = async () => findTool("deep-filter");
  * The ffmpeg chain for a preset. After DeepFilterNet the denoiser and the expander are dropped: the noise
  * is already gone, and expanding further would leave dead-silent gaps between words.
  */
-export const voiceChain = (preset: Exclude<VoicePreset, "off">, deep = false) =>
+export const voiceChain = (preset: keyof typeof VOICE_PRESETS, deep = false) =>
   VOICE_PRESETS[preset].filter((f) => !(deep && (f.startsWith("afftdn") || f.startsWith("agate")))).join(",");
 
 /** Speech loudness every enhanced recording is leveled to (the export is normalized to -14 LUFS as a whole). */
@@ -156,6 +157,7 @@ export const enhanceVoice = async (f: Footage, preset: VoicePreset, log: (s: str
   const out = path.join(FOOTAGE_ROOT, outRel);
   // The sound comes from the external microphone when one is attached (`lab mic`), else from the camera.
   const audioSrc = f.mic ? path.join(FOOTAGE_ROOT, f.mic) : src;
+  if (preset === "level") return levelOnly(f, { original, src, audioSrc, out, outRel, isVideo }, log, used);
   let input = audioSrc;
   const df = await deepFilter();
   const tmpDir = path.join(path.dirname(out), `.voice-${f.id}`);
@@ -222,6 +224,31 @@ export const enhanceVoice = async (f: Footage, preset: VoicePreset, log: (s: str
   }
   log(`[${f.id}] voice enhanced (${preset}${df ? " + DeepFilterNet" : ""})`);
   return { ...f, file: outRel, original, voice: preset };
+};
+
+/**
+ * Loudness only: the speech in the edit (`used`, source ms) brought to TARGET_LUFS with one fixed gain, and a
+ * limiter so a big boost can't clip. No EQ, denoise or compression: the recording keeps its own sound.
+ */
+const levelOnly = async (
+  f: Footage,
+  io: { original: string; src: string; audioSrc: string; out: string; outRel: string; isVideo: boolean },
+  log: (s: string) => void,
+  used: [number, number][],
+): Promise<Footage> => {
+  const span = used.length ? `atrim=${(Math.min(...used.map((u) => u[0])) / 1000).toFixed(3)}:${(Math.max(...used.map((u) => u[1])) / 1000).toFixed(3)},asetpts=N/SR/TB` : "anull";
+  const before = await loudness(io.audioSrc, span);
+  const gain = before === undefined ? 0 : Math.max(-20, Math.min(30, TARGET_LUFS - before));
+  const chain = `volume=${gain.toFixed(1)}dB,${VOICE_PRESETS.natural.find((x) => x.startsWith("alimiter"))}`;
+  const second = io.audioSrc !== io.src;
+  const args = io.isVideo
+    ? ["-v", "error", "-y", "-i", io.src, ...(second ? ["-i", io.audioSrc] : []), "-map", "0:v:0", "-map", `${second ? 1 : 0}:a:0`, "-c:v", "copy", "-af", chain, "-ar", "48000", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", io.out]
+    : ["-v", "error", "-y", "-i", io.audioSrc, "-af", chain, "-ar", "48000", "-c:a", "aac", "-b:a", "192k", io.out];
+  await exec("ffmpeg", args, { maxBuffer: 32 * 1024 * 1024 });
+  const lag = await audioLagMs(io.audioSrc, io.out);
+  if (Math.abs(lag) >= 3) log(`[${f.id}] warning: leveled audio is ${lag} ms off the original`);
+  log(`[${f.id}] level only: ${gain > 0 ? "+" : ""}${gain.toFixed(1)} dB (was ${before?.toFixed(1) ?? "silent"} LUFS)`);
+  return { ...f, file: io.outRel, original: io.original, voice: "level" };
 };
 
 /** 10-second before/after audio clips for an A/B decision in the monitor. */

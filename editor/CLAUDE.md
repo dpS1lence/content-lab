@@ -8,6 +8,10 @@ Short-form video lab (vertical 9:16 by default, or horizontal 16:9) for the bran
 - **One renderer.** Every video is `src/templates/Short.tsx`, driven by `projects/<id>/project.json` (schema: `src/lab/schema.ts`). Don't create per-video compositions.
 - **Edits are data.** Cuts = `cut` decisions → `computeClips()` (`src/lab/edit.ts`); camera motion = auto-director (`src/lab/director.ts`); overlays = `overlays.*` on the output timeline.
 - **Strategy first.** Every project has `strategy.funnel` (tofu/mofu/bofu) and a script framework (`src/lab/strategy.ts`). CTA must match the funnel stage.
+- **The creator's editing rules come first.** `<workspace>/memory/editing.md` holds what they always want, like and avoid, learned from their picks and notes across videos. `lab start` prints it and `lab review` judges by it. Follow it before the PLAYBOOK, and see "Learn from every video" below.
+- **Graphics by name.** `lab moves` lists every graphic Labs can draw, when it earns its place and a working example (`src/lab/moves.ts`; a new graphic gets its entry there). Test one on the real video before it goes in: `lab moves <name> --try <id> --at <sec> [--set props.to=12]` renders a few seconds and saves nothing. Then add it with `lab edit` (`overlay.add`).
+- **A spoken number that matters** gets a number graphic: `counter`, `bars` or `line` (`overlays.graphics`, props in `NUMBER_PROPS` in `src/lab/schema.ts`). They sit on a card beside the speaker and place themselves clear of the face, captions and elements; leave `x/y` unset. Only numbers that are said or are in the workspace's `brand/context.md`: never invent data for a chart.
+- **Cuts on the beat.** In montages and music-led videos, once the music is picked: `lab onbeat <id>` shows which clip cuts miss the beat, `--apply` moves them up to 250 ms, never through a word, as one step they can undo. It refuses clips that may have been arranged by hand; ask before `--force`. The track needs `lab beats <asset>` first.
 - **Check before render:** `npm run edit -- check <id>` (retention score; aim for 85+).
 - Text stays inside the safe zone (`safeZone` token); captions are burned in. Captions own their band (`zones` token, `useLayout().captionTop`); anything placed low (name cards, labels) uses `aboveCaptions` so it always clears them. Never hard-code a y position near the captions.
 - Timeline frames come from `segmentFrames()` (start and end both rounded from the running timeline). Never use `from + round(length)`: it leaves 1-frame black gaps / doubled audio. Every render is scanned for black frames automatically; a warning in the monitor means fix before delivering.
@@ -47,6 +51,13 @@ Always send these as decisions in the monitor, with previews, and wait for the a
 - Structure/opening and the hook visual (which element opens the video) when there's a real choice.
 Use `lab option-still` / `lab option-clip` with `--set path=value` to render each option on the real video.
 
+## Learn from every video
+Their taste should carry over, so the next video starts from their rules and not from zero.
+1. Before you ask: `lab rules`. Don't ask again what a rule already settles; lead with what they liked (music and the look of a new element are still theirs to pick).
+2. After they answer, leave notes or tell you something in the chat: `lab rules add "<rule>" --kind always|like|avoid --from <id>`, one short line in the workspace's language. Save what will hold for the next video ("a short whoosh into B-roll"), not what was about this one ("cut the second clip"). Under `avoid`, name the thing itself ("a chime on the ending"). The same rule from another video adds that video to it.
+3. One pick is a hint; the same pick in two videos, or something they said in words, is a rule. `lab rules picks [<id>]` prints every past pick with what it beat.
+4. The file is theirs: they can edit or delete any line, and what it says now wins over what you remember.
+
 ## On-screen text
 Captions only. **The hook is visual, not text**: captions already carry the words, so a text hook card on top of them is clutter. Open with an element on screen from frame 1 (`overlays.elements` with `atMs: 0`, sized to clear the face; `lab check` scores it as the hook and the cover waits for it to land). Leave `overlays.hook` unset unless the user asks for a text hook. No title cards, quote cards or text callouts unless the user asks. Re-hooks come from structure, a snap zoom on a turning word (`director.emphasis`) and sound, not text.
 
@@ -70,6 +81,7 @@ Decision JSON: `{ "id": "hook", "question": "…", "context": "…", "recommende
 - `npm run labs`: Labs (ideas :4500 + this editor :4400). `npm run editor`: only the monitor at http://localhost:4400
 - `npm run edit -- preview|log|ask|answers|note|timeline` (monitor protocol) · `instagram` (results, posted links) · `edit|undo|redo|history` (timeline editor commands)
 - `npm run edit -- new|start|ingest|prep|autocut|script|check|render|status|list`
+- `npm run edit -- rules [picks|add]` (the creator's editing rules) · `moves [<name>] [--try <id> --at <sec>]` (graphics by name) · `onbeat <id> [--apply]` (clip cuts on the music)
 - `npm run edit -- kit` · `asset search|add|emoji|import|list`
 - `npm run edit -- analyze|voice|beats|match|mic` (editing engine: energy + faces, voice, music beats, color match, external mic) · `review|scout|hooks|index` (Gemini) · `element` (Higgsfield)
 - `npm run studio`: Remotion Studio (DesignSystem gallery + Short)

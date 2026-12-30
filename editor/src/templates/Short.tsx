@@ -67,6 +67,7 @@ import {
 import { FlagInScene, LightSweep, TextInScene } from "../ds/InScene";
 import { PlainText, QuestionSticker } from "../ds/Stickers";
 import { BlooperFreeze, BlooperTag } from "../ds/Blooper";
+import { NumberCard } from "../ds/Numbers";
 import {
   BubbleRing,
   BubbleWrap,
@@ -76,7 +77,8 @@ import {
 } from "../ds/Explainer";
 import { FUNNEL } from "../lab/strategy";
 import { musicVolumeAt, speechIntervals } from "../lab/sound";
-import type { Project, ShortProps, Word } from "../lab/schema";
+import { placeNumbers } from "../lab/numbers";
+import { isNumberKind, type Project, type ShortProps, type Word } from "../lab/schema";
 import {
   bodyDurationMs,
   crossfades,
@@ -423,6 +425,22 @@ const mergeMatteWindows = (
   return out.filter((w) => w.to > w.from);
 };
 
+/** The zoom's center at `t` ms from its start: its tracking keyframes interpolated, or its fixed x/y. */
+const trackAt = (z: Zoom, t: number): { x: number; y: number } => {
+  const k = z.track;
+  if (!k?.length) return { x: z.x, y: z.y };
+  const ys = (p: (typeof k)[number]) => p.y ?? z.y;
+  if (t <= k[0].ms) return { x: k[0].x, y: ys(k[0]) };
+  for (let i = 1; i < k.length; i++) {
+    if (t <= k[i].ms) {
+      const u = (t - k[i - 1].ms) / Math.max(1, k[i].ms - k[i - 1].ms);
+      return { x: k[i - 1].x + (k[i].x - k[i - 1].x) * u, y: ys(k[i - 1]) + (ys(k[i]) - ys(k[i - 1])) * u };
+    }
+  }
+  const last = k[k.length - 1];
+  return { x: last.x, y: ys(last) };
+};
+
 /** Zooms from overlays.zooms plus the smooth director's auto zooms: eased in (0.6 s) and out (0.8 s). */
 const ManualZoom: React.FC<{ zooms: Zoom[]; children: React.ReactNode }> = ({
   zooms,
@@ -455,7 +473,8 @@ const ManualZoom: React.FC<{ zooms: Zoom[]; children: React.ReactNode }> = ({
         : 1,
     );
     scale *= 1 + (z.scale - 1) * k;
-    origin = `${z.x * 100}% ${z.y * 100}%`;
+    const at = trackAt(z, ms - z.atMs);
+    origin = `${at.x * 100}% ${at.y * 100}%`;
   }
   return (
     <AbsoluteFill
@@ -510,8 +529,20 @@ export const Short: React.FC<
     const bars = project.overlays.graphics.filter(
       (g) => g.kind === "blooper" && g.props.bars,
     );
+    // Footage with captions burned in already shows the words: none of ours on top.
+    const burned = new Set(
+      project.footage.filter((x) => x.burnedCaptions).map((x) => x.id),
+    );
+    const burnedSegs = segments.filter((s) => burned.has(s.footageId));
     return toPages(
-      heardWords(project, transcripts),
+      heardWords(project, transcripts).filter(
+        (w) =>
+          !burnedSegs.some(
+            (s) =>
+              w.startMs >= s.startMs - 1 &&
+              w.startMs < s.startMs + (s.outMs - s.inMs),
+          ),
+      ),
       project.captions.maxWords,
       project.captions.maxChars,
     )
@@ -526,7 +557,7 @@ export const Short: React.FC<
         const b = bars.find((g) => p.startMs < g.atMs && p.endMs > g.atMs);
         return b ? { ...p, endMs: b.atMs } : p;
       });
-  }, [project, transcripts]);
+  }, [project, transcripts, segments]);
   const body = bodyDurationMs(project);
   const o = project.overlays;
   const hooks = o.hook ? [o.hook.text, ...o.hook.variants] : [];
@@ -554,6 +585,10 @@ export const Short: React.FC<
   const elementAt = useMemo(
     () => placeElements(project, shots, W, H, Boolean(hookText)),
     [project, shots, W, H, hookText],
+  );
+  const numberAt = useMemo(
+    () => placeNumbers(project, shots, W, H, Boolean(hookText), elementAt),
+    [project, shots, W, H, hookText, elementAt],
   );
   const speech = useMemo(
     () => speechIntervals(heardWords(project, transcripts)),
@@ -764,7 +799,9 @@ export const Short: React.FC<
           premountFor={FPS}
         >
           {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-          {g.kind === "route" ? (
+          {isNumberKind(g.kind) ? (
+            <NumberCard kind={g.kind} props={g.props} at={numberAt[i]} />
+          ) : g.kind === "route" ? (
             <RouteMapScene {...(g.props as any)} />
           ) : g.kind === "split" ? (
             <WordSplitScene {...(g.props as any)} />

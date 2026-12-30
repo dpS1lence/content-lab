@@ -25,11 +25,18 @@
  *   edit <id> '<op json>' [--label …]  edit the timeline with the editor's own commands (src/lab/ops.ts); undoable
  *   undo|redo|history <id>             the shared undo history (user + Claude)
  *   note <id> resolve <noteId>
+ *   rules                              how this creator likes their videos edited (memory/editing.md)
+ *   rules picks [<id>]                 everything they picked, turned down and wrote: what the rules are learned from
+ *   rules add "<rule>" --kind always|like|avoid [--from <id>]   remember a rule for every next video
  *   script-text <id> <footageId> "<script>"   captions spelled exactly like a known script (voice-overs): keeps the ASR timing
+ *
+ *   moves [<name>]                     every graphic by name: what it does, when to use it, a working example
+ *   moves <name> --try <id> --at <sec> [--set <prop>=<value> …]   a short clip of it on the real video (nothing is saved)
+ *   onbeat <id> [--apply] [--max 250]  which clip cuts miss the music's beat; --apply moves them (never through a word)
  *
  *   speed <id> <clip#> <factor>      play a clip faster/slower (renders a speed copy from the original; 1 = original)
  *   analyze <id> [--force] [--footage <fid>]   energy envelope + face track per footage, beat grid of the music
- *   voice <id> [--preset broadcast|natural|off] [--footage <fid>] [--ask]   voice enhancement (A/B decision with --ask)
+ *   voice <id> [--preset broadcast|natural|level|off] [--footage <fid>] [--ask]   voice enhancement (A/B decision with --ask)
  *   beats <assetId> [--force]          beat grid / downbeats / drops of a music asset
  *
  *   review <id> [--file <mp4>]         Gemini watches the edit: predicted retention + timestamped fixes (as monitor notes)
@@ -60,9 +67,11 @@ import { computeClips } from "../src/lab/edit";
 import { closeHandoff, describeTracks, loadHandoff, ensureBase } from "./lib/handoff";
 import { commitEdit, loadHistory, redoEdit, undoEdit } from "./lib/history";
 import { applyOps, opLabel, type Op } from "../src/lab/ops";
+import { MOVES, findMove } from "../src/lab/moves";
+import { ON_BEAT_MS, beatCuts, projectBeats } from "../src/lab/onbeat";
 import { analyze } from "../src/lab/retention";
 import { FRAMEWORKS, FUNNEL, FUNNELS, emptyScript } from "../src/lab/strategy";
-import { FORMATS, STATUSES, TEMPLATES, type Project, type Word } from "../src/lab/schema";
+import { FORMATS, Project as ProjectSchema, STATUSES, TEMPLATES, type Project, type Word } from "../src/lab/schema";
 import { bodyDurationMs } from "../src/lab/timeline";
 import { SOUND_ROLES, kitId, type SoundRole } from "../brand/sound";
 import { referencedAssets } from "../src/lab/sound";
@@ -74,6 +83,7 @@ import { matchGrades, rawOf, skinTone, type Rgb } from "./lib/color";
 import { HOOK_PROMPT, HOOK_SCHEMA, INDEX_PROMPT, INDEX_SCHEMA, REVIEW_PROMPT, REVIEW_SCHEMA, SCOUT_PROMPT, SCOUT_SCHEMA, askVideos, geminiModel, projectContext, uploadVideo, type HookRank, type Index, type Review, type Scout } from "./lib/gemini";
 import { elementFromImage, generateElement } from "./lib/higgsfield";
 import { replaceGeminiNotes } from "./lib/review";
+import { RULES_FILE, RULE_KINDS, addRule, gatherPicks, readRules, rulesText, type RuleKind } from "./lib/rules";
 import { ELEMENT_STYLES, type ElementStyle } from "../brand/elements";
 import { t } from "../../shared/i18n.ts";
 import { tool } from "../../shared/platform.ts";
@@ -116,6 +126,11 @@ const { positionals, values } = parseArgs({
     voice: { type: "string" },
     strength: { type: "string" },
     off: { type: "boolean" },
+    from: { type: "string" },
+    at: { type: "string" },
+    try: { type: "string" },
+    apply: { type: "boolean" },
+    max: { type: "string" },
   },
 });
 const [cmd, ...args] = positionals;
@@ -402,9 +417,9 @@ const commands: Record<string, () => Promise<void>> = {
   },
 
   async voice() {
-    let p = await loadProject(args[0] ?? fail("usage: voice <id> [--preset broadcast|natural|off] [--footage <fid>] [--ask]"));
+    let p = await loadProject(args[0] ?? fail("usage: voice <id> [--preset broadcast|natural|level|off] [--footage <fid>] [--ask]"));
     const preset = (values.preset ?? "broadcast") as VoicePreset;
-    if (!["broadcast", "natural", "off"].includes(preset)) fail("preset: broadcast | natural | off");
+    if (!["broadcast", "natural", "level", "off"].includes(preset)) fail("preset: broadcast | natural | level | off");
     const footage = [];
     for (const f of p.footage) {
       const pick = (!values.footage || f.id === values.footage) && (f.kind === "camera" || f.kind === "audio");
@@ -459,7 +474,7 @@ const commands: Record<string, () => Promise<void>> = {
     const file = values.file ?? (await freshPreview(p));
     await log(p.id, "Gemini is watching the edit…");
     const up = await uploadVideo(file, (m) => void log(p.id, m));
-    const r = await askVideos<Review>([{ file: up, fps: 2 }], REVIEW_PROMPT(projectContext(p, t)), REVIEW_SCHEMA);
+    const r = await askVideos<Review>([{ file: up, fps: 2 }], REVIEW_PROMPT(projectContext(p, t, await rulesText())), REVIEW_SCHEMA);
     const saved = await saveGemini(p.id, "review", r);
     const notes = r.issues.filter((x) => x.severity !== "low").map((x) => ({ atMs: Math.round(x.atSec * 1000), text: `[${x.severity} · ${x.fixKind}] ${x.what} → ${x.fix}` }));
     await replaceGeminiNotes(p.id, notes);
@@ -528,6 +543,8 @@ const commands: Record<string, () => Promise<void>> = {
     const brief = await readBrief(id);
     const inbox = await listInbox(id);
     console.log(`\n${brief || "(no brief)"}\n`);
+    const rules = await rulesText();
+    console.log(rules ? `How this creator likes their videos edited (follow these; the brief wins if it says otherwise):\n${rules}\n` : "No editing rules saved yet: `lab rules picks` shows what they picked before.\n");
     console.log(`Files in ${inboxDir(id)}:`);
     for (const f of inbox) console.log(`  ${f.kind.padEnd(8)} ${(f.size / 1e6).toFixed(1).padStart(7)} MB  ${f.name}`);
     if (!inbox.length) console.log("  (none)");
@@ -775,6 +792,72 @@ const commands: Record<string, () => Promise<void>> = {
     console.log(`Applied ${ops.length} op(s): ${label}\n${JSON.stringify(describeTracks(next), null, 2)}`);
   },
 
+  /** Every graphic by name (src/lab/moves.ts), and a quick test of one on the real video before it goes in. */
+  async moves() {
+    const [name] = args;
+    if (!name) {
+      for (const g of [...new Set(MOVES.map((m) => m.group))]) {
+        console.log(`\n${g.toUpperCase()}`);
+        for (const m of MOVES.filter((x) => x.group === g)) console.log(`  ${m.name.padEnd(12)} ${m.what}\n${" ".repeat(15)}Use: ${m.when}${m.needs ? `\n${" ".repeat(15)}Needs: ${m.needs}` : ""}`);
+      }
+      return console.log("\n`lab moves <name>` prints the edit; add `--try <id> --at <sec>` to see it on a video first.");
+    }
+    const m = findMove(name) ?? fail(`No move “${name}”. There are: ${MOVES.map((x) => x.name).join(", ")}`);
+    const atMs = Math.round(Number(values.at ?? 0) * 1000);
+    if (!Number.isFinite(atMs) || atMs < 0) fail("--at takes seconds, e.g. --at 4.2");
+    // --set reaches into the item ("durationMs=3000", "props.to=12"), the same way as option-clip.
+    const item = withOverrides({ atMs, ...structuredClone(m.item) } as unknown as Project, values.set ?? []) as unknown as Record<string, unknown>;
+    if (!values.try) return console.log(`${m.name}: ${m.what}\nUse: ${m.when}${m.needs ? `\nNeeds: ${m.needs}` : ""}\n\nlab edit <id> '${JSON.stringify({ type: "overlay.add", kind: m.kind, item })}'`);
+    if (m.needs && !values.set?.length) fail(`“${m.name}” needs ${m.needs}: pass it with --set.`);
+    const p = await loadProject(values.try);
+    const body = bodyDurationMs(p);
+    if (atMs >= body) fail(`The video is ${sec(body)} long.`);
+    const env = { transcripts: await loadTranscripts(p), assets: {}, analysis: await loadAnalysis(p) };
+    const next = ProjectSchema.parse(applyOps(p, [{ type: "overlay.add", kind: m.kind, item }], env));
+    const until = Math.min(body, atMs + Number(item.durationMs) + 400);
+    const range: [number, number] = [Math.floor((Math.max(0, atMs - 400) / 1000) * 30), Math.max(1, Math.floor((until / 1000) * 30) - 1)];
+    const out = await renderProject(next, { format: p.format, preview: true, name: `_try-${m.name}.mp4`, frameRange: range });
+    console.log(`→ ${out}\n  preview: /footage/${footageRel(out)}`);
+  },
+
+  /** Clip cuts against the music (src/lab/onbeat.ts). Prints the plan; --apply moves the cuts as one undoable step. */
+  async onbeat() {
+    const p = await loadProject(args[0] ?? fail("usage: onbeat <id> [--apply] [--max 250]"));
+    const max = Number(values.max ?? 250);
+    if (!Number.isFinite(max) || max <= 0) fail("--max takes milliseconds, e.g. --max 250");
+    if (!p.music?.asset) fail("This video has no music from the library: there is no beat to cut on.");
+    const transcripts = await loadTranscripts(p);
+    const assets = await assetsFor(referencedAssets(p));
+    const analysis = await loadAnalysis(p);
+    // `beatSync` is about the camera; asking for this command is asking for the cuts.
+    const heard: Project = { ...p, music: { ...p.music!, beatSync: true } };
+    const { offsetMs, beats } = projectBeats(heard, transcripts, assets, analysis);
+    if (!beats.length) fail(`No beats known for “${p.music!.asset}”: run \`lab beats ${p.music!.asset}\` first.`);
+    const cuts = beatCuts(heard, transcripts, assets, analysis, max);
+    if (!cuts.length) return console.log("No cuts between clips under the music.");
+    for (const c of cuts) {
+      const off = `${c.offMs > 0 ? "+" : ""}${c.offMs} ms`;
+      console.log(`  clip ${String(c.clip + 1).padStart(2)} → ${String(c.clip + 2).padEnd(2)} @${secs(c.atMs / 1000).padStart(7)}  ${off.padStart(8)}  ${Math.abs(c.offMs) <= ON_BEAT_MS ? "on the beat" : c.moveMs ? `move ${c.moveMs > 0 ? "+" : ""}${c.moveMs} ms` : "stays (speech, or no footage left)"}`);
+    }
+    const moves = cuts.filter((c) => c.moveMs);
+    const on = cuts.filter((c) => Math.abs(c.offMs) <= ON_BEAT_MS).length;
+    console.log(`\n${on} of ${cuts.length} cuts on the beat${moves.length ? `, ${on + moves.length} after moving ${moves.length}` : ""}.`);
+    if (!moves.length) return;
+    if (!values.apply) return console.log(`Move them: lab onbeat ${p.id} --apply`);
+    // Clips the user arranged are locked. `cut.manual` is also set by our own `lab edit`, so only a history that is all Claude's clears it.
+    const { undo } = await loadHistory(p.id);
+    if (p.cut.manual && !values.force && !(undo.length && undo.every((e) => e.by === "claude"))) fail("These clips may have been arranged by hand, and that is locked. Ask the user, then run it again with --force.");
+    const ops: Op[] = moves.map((c) => ({ type: "clip.trim", i: c.clip, outMs: c.outMs }));
+    // The cuts were fitted to the music where it is now: keep it there, even if its drop was following the payoff.
+    if (p.music!.align === "payoff") ops.push({ type: "music.set", patch: { offsetMs } });
+    const next = applyOps(p, ops, { transcripts, assets, analysis });
+    await ensureBase(p);
+    const label = t("Cuts on the beat ({n})", { n: moves.length });
+    await commitEdit(p, next, "claude", label);
+    await log(p.id, `Claude · ${label}`, "done");
+    console.log(`Moved ${moves.length} cut(s). Undo: lab undo ${p.id}`);
+  },
+
   /** Undo / redo the last timeline change (the user's or Claude's). `history <id>` lists the steps. */
   async undo() {
     const r = await undoEdit(args[0] ?? fail("usage: undo <id>"));
@@ -809,6 +892,28 @@ const commands: Record<string, () => Promise<void>> = {
     if (sub !== "resolve" || !noteId) fail("usage: note <id> resolve <noteId>");
     await setNoteResolved(id, noteId, true);
     await log(id, `Fixed note ${noteId}`, "done");
+  },
+
+  /** What Labs remembers about this creator's taste in editing, across videos (scripts/lib/rules.ts). */
+  async rules() {
+    const [sub, text] = args;
+    if (sub === "add") {
+      const kind = values.kind as RuleKind;
+      if (!text || !RULE_KINDS.includes(kind)) fail(`usage: rules add "<rule>" --kind ${RULE_KINDS.join("|")} [--from <video id>]`);
+      if (values.from) await loadProject(values.from); // a rule must cite a real video
+      const done = await addRule(kind, text, values.from);
+      return console.log({ added: "Remembered", extended: "Already a rule: added this video to it", known: "Already a rule" }[done] + `: ${text}`);
+    }
+    if (sub === "picks") {
+      const { picks, said } = await gatherPicks(text);
+      for (const x of picks) console.log(`${x.at.slice(0, 10)} [video:${x.video}] ${x.question}\n    picked: ${x.picked}${x.over.length ? `\n    over:   ${x.over.join(" · ")}` : ""}${x.note ? `\n    wrote:  ${x.note}` : ""}`);
+      if (said.length) console.log("\nNotes and hand-offs:");
+      for (const x of said) console.log(`${x.at.slice(0, 10)} [video:${x.video}] ${x.text}`);
+      return console.log(`\n${picks.length} pick(s), ${said.length} note(s).`);
+    }
+    if (sub) fail("usage: rules [picks [<id>] | add]");
+    console.log((await readRules()) || "No editing rules yet. Learn them: `lab rules picks`, then `lab rules add`.");
+    console.log(`→ ${RULES_FILE}`);
   },
 
   async list() {

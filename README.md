@@ -47,7 +47,7 @@ Paste a link to a TikTok, Reel or YouTube Short you liked. Labs downloads it, li
 
 ### 4. Edit with AI, and keep the last word
 
-Drop in your footage. Labs, with [Claude](https://claude.com/claude-code) doing the editing, cuts out the pauses and adds captions, camera moves, graphics, sound and music, then checks the result. When something is a matter of taste, like which song or which ending, it asks you and shows you the options on your own video.
+Drop in your footage. Labs, with [Claude](https://claude.com/claude-code) doing the editing, cuts out the pauses and adds captions, camera moves, graphics, sound and music, then checks the result. When something is a matter of taste, like which song or which ending, it asks you and shows you the options on your own video. It remembers what you pick, so the next video starts from your taste.
 
 Prefer to do it yourself? Open the timeline and move things around. Claude keeps what you changed.
 
